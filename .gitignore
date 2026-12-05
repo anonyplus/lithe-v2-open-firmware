@@ -1,0 +1,15 @@
+private/
+tools/rooms.local.json
+tools/bundle/
+tools/backups/
+build/
+dist/
+*.pem
+*.key
+*.p12
+.env
+*.exe
+*.test
+coverage.out
+__pycache__/
+*.pyc

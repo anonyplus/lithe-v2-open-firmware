@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" role="img" aria-labelledby="title desc">
+  <title id="title">Lithe V2 Old ~2014 Stock Software vs New Open Firmware Architecture</title>
+  <desc id="description">Side-by-side comparison showing the legacy 2014 stock software stack on the left and the rewritten open firmware stack on the right.</desc>
+  <defs>
+    <marker id="arrow-old" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#b45309"/>
+    </marker>
+    <marker id="arrow-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#15803d"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: 'Segoe UI', Arial, sans-serif; fill: #0f172a; }
+    .main-title { font-size: 26px; font-weight: 700; fill: #0f172a; }
+    .main-sub { font-size: 14px; fill: #475569; }
+    .col-title-old { font-size: 18px; font-weight: 700; fill: #9a3412; }
+    .col-title-new { font-size: 18px; font-weight: 700; fill: #166534; }
+    .card-head { font-size: 15px; font-weight: 700; fill: #0f172a; }
+    .card-body { font-size: 13px; fill: #334155; }
+    .badge-bad { font-size: 12px; font-weight: 700; fill: #991b1b; }
+    .badge-good { font-size: 12px; font-weight: 700; fill: #166534; }
+    .edge-old { font-size: 12px; font-weight: 600; fill: #92400e; }
+    .edge-new { font-size: 12px; font-weight: 600; fill: #166534; }
+    .box-old { fill: #ffffff; stroke: #fdba74; stroke-width: 1.5; }
+    .box-new { fill: #ffffff; stroke: #86efac; stroke-width: 1.5; }
+    .box-warn { fill: #fef2f2; stroke: #fca5a5; stroke-width: 1.5; }
+    .box-ok { fill: #f0fdf4; stroke: #4ade80; stroke-width: 1.5; }
+    .line-old { fill: none; stroke: #b45309; stroke-width: 2; }
+    .line-new { fill: none; stroke: #15803d; stroke-width: 2; }
+    .foot-note { font-size: 13px; font-weight: 600; fill: #1e3a8a; }
+  </style>
+
+  <!-- Outer background -->
+  <rect width="1200" height="680" rx="12" fill="#f8fafc"/>
+  <text class="main-title" x="32" y="42">Lithe V2 Software Architecture: Legacy ~2014 Stock vs. New Open Firmware</text>
+  <text class="main-sub" x="32" y="65">Target Hardware: Lithe Audio V2 Multi-Room Wi-Fi (LWF1V2-VM1_1 / Libre Marvell 3.8.13 + Nations N32G455REL7 MCU)</text>
+
+  <!-- Left Column: Old Software -->
+  <rect x="28" y="84" width="556" height="516" rx="12" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+  <text class="col-title-old" x="48" y="114">OLD ~2014 STOCK SOFTWARE (LEGACY)</text>
+
+  <rect class="box-old" x="48" y="132" width="516" height="56" rx="8"/>
+  <text class="card-head" x="64" y="156">1. Clients &amp; Discovery</text>
+  <text class="card-body" x="64" y="176">Legacy Vendor App  |  AirPlay 1  |  Google Cast (cast_shell)</text>
+
+  <line class="line-old" x1="306" y1="188" x2="306" y2="214" marker-end="url(#arrow-old)"/>
+
+  <rect class="box-old" x="48" y="216" width="516" height="72" rx="8"/>
+  <text class="card-head" x="64" y="240">2. 2014 Android init + net_mgr + Marvell Coex Races</text>
+  <text class="card-body" x="64" y="260">net_mgr / wpa_supplicant races wipe config or drop off Wi-Fi</text>
+  <text class="badge-bad" x="64" y="278">X  bt8xxx.ko auto-sleep wedges wlan0 after ~10 min; no TLS auth (:50007 cleartext)</text>
+
+  <line class="line-old" x1="306" y1="288" x2="306" y2="314" marker-end="url(#arrow-old)"/>
+
+  <rect class="box-old" x="48" y="316" width="516" height="68" rx="8"/>
+  <text class="card-head" x="64" y="340">3. Unbuffered /dev/ttyS0 Serial Link (No Recovery)</text>
+  <text class="card-body" x="64" y="360">No 4 KiB RX drain on open  |  No MCU soft reset command</text>
+  <text class="badge-bad" x="64" y="376">X  Stray serial traffic latches XMODEM bootloader; sticky USART2 ORE freezes MCU</text>
+
+  <line class="line-old" x1="306" y1="384" x2="306" y2="410" marker-end="url(#arrow-old)"/>
+
+  <rect class="box-warn" x="48" y="412" width="516" height="76" rx="8"/>
+  <text class="card-head" x="64" y="436">4. Stock N32G455 MCU Firmware (2014 Lockups)</text>
+  <text class="card-body" x="64" y="456">LEDs stay active in Night Mode  |  Mute / AUX state quirks on reboot</text>
+  <text class="badge-bad" x="64" y="476">X  MCU wedge requires cutting AC mains power physically at breaker</text>
+
+  <line class="line-old" x1="306" y1="488" x2="306" y2="514" marker-end="url(#arrow-old)"/>
+
+  <rect class="box-old" x="48" y="516" width="516" height="64" rx="8"/>
+  <text class="card-head" x="64" y="540">5. Amplifier, DSP &amp; Physical Inputs</text>
+  <text class="card-body" x="64" y="560">Closed vendor DSP tuning  |  AUX switching interrupts streams cleanly?</text>
+
+  <!-- Right Column: New Open Firmware -->
+  <rect x="616" y="84" width="556" height="516" rx="12" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5"/>
+  <text class="col-title-new" x="636" y="114">NEW OPEN FIRMWARE (REWRITTEN STACK)</text>
+
+  <rect class="box-new" x="636" y="132" width="516" height="56" rx="8"/>
+  <text class="card-head" x="652" y="156">1. Open Clients &amp; Multi-Room Casting</text>
+  <text class="card-body" x="652" y="176">Android App (AirPlay 2 + PTT)  |  Home Assistant  |  iOS / macOS AirPlay 2</text>
+
+  <line class="line-new" x1="894" y1="188" x2="894" y2="214" marker-end="url(#arrow-new)"/>
+
+  <rect class="box-new" x="636" y="216" width="516" height="72" rx="8"/>
+  <text class="card-head" x="652" y="240">2. speakerd (:8443 TLS 1.3) + shairport-sync + nqptp + network-manager.sh</text>
+  <text class="card-body" x="652" y="260">PIN + PBKDF2 Admin Auth  |  On-demand bt8xxx coex (psmode=0)  |  Lithe-Setup-XXXX AP</text>
+  <text class="badge-good" x="652" y="278">OK  No net_mgr fights  |  AES67 :5004 Intercom  |  Note: Google Cast Disabled</text>
+
+  <line class="line-new" x1="894" y1="288" x2="894" y2="314" marker-end="url(#arrow-new)"/>
+
+  <rect class="box-new" x="636" y="316" width="516" height="68" rx="8"/>
+  <text class="card-head" x="652" y="340">3. Hardened /dev/ttyS0 Bridge + Soft Reset</text>
+  <text class="card-body" x="652" y="360">4 KiB RX drain on boot/open  |  SUB_SOFT_RESET (0x05 "RST1") recovery</text>
+  <text class="badge-good" x="652" y="376">OK  Guarded mcu-ota + 2s cycle / -skip-enter-bl escapes XMODEM latches</text>
+
+  <line class="line-new" x1="894" y1="384" x2="894" y2="410" marker-end="url(#arrow-new)"/>
+
+  <rect class="box-ok" x="636" y="412" width="516" height="76" rx="8"/>
+  <text class="card-head" x="652" y="436">4. Patched N32G455REL7 MCU Firmware</text>
+  <text class="card-body" x="652" y="456">USART2 sticky ORE/FE/NE clear  |  TIM3/TIM4 calibrated PWM RGB LED</text>
+  <text class="badge-good" x="652" y="476">OK  Night Mode cleanly turns off LEDs  |  Soft-resettable without breaker cut</text>
+
+  <line class="line-new" x1="894" y1="488" x2="894" y2="514" marker-end="url(#arrow-new)"/>
+
+  <rect class="box-new" x="636" y="516" width="516" height="64" rx="8"/>
+  <text class="card-head" x="652" y="540">5. Clean ALSA hw:0,0 + NVM AUX Toggle + Mute Preservation</text>
+  <text class="card-body" x="652" y="560">Hardware/software volume split  |  Loudness, EQ, &amp; aux_available NVM persistence</text>
+
+  <!-- Bottom Pro/Ethernet/AES67 Roadmap Banner -->
+  <rect x="28" y="614" width="1144" height="48" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text class="foot-note" x="48" y="643">Future Hardware Mod Note: V2 Wi-Fi runs the same Lithe Pro software with Ethernet support included (USB-Ethernet chip unpopulated).</text>
+</svg>

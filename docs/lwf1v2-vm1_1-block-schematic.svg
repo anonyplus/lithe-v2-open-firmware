@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="744" viewBox="0 0 1200 744" role="img" aria-labelledby="title description">
+  <title id="title">Lithe Wi-Fi V2 carrier board block schematic</title>
+  <desc id="description">Photo-based map of Living Room 01's LWF1 Pro Main VM1_1 board. Dashed connections are hypotheses. The module, SWD connector, MCU candidate, codec, sample-rate converter, amplifier area and power section are shown with evidence labels.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c571f"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: 'Segoe UI', Arial, sans-serif; fill: #182d3d; }
+    .title { font-size: 32px; font-weight: 700; }
+    .subtitle { font-size: 16px; fill: #405466; }
+    .section { font-size: 13px; font-weight: 700; letter-spacing: 1.4px; fill: #295572; }
+    .head { font-size: 17px; font-weight: 700; }
+    .detail { font-size: 14px; fill: #364c5e; }
+    .note { font-size: 13px; fill: #405466; }
+    .label { font-size: 13px; fill: #704a14; font-weight: 600; }
+    .box { fill: #fff; stroke: #6f8b9e; stroke-width: 1.3; }
+    .unknown { fill: #fff9ee; stroke: #a68049; stroke-width: 1.3; }
+    .link { fill: none; stroke: #7c571f; stroke-width: 1.7; stroke-dasharray: 6 5; }
+    .legend { font-size: 14px; }
+  </style>
+  <rect width="1200" height="744" fill="#f3f7fa"/>
+  <text class="title" x="32" y="50">Lithe Wi-Fi V2 · Board block schematic</text>
+  <text class="subtitle" x="32" y="79">Living Room 01 · LWF1 Pro Main VM1_1 · Photo survey · 6 Nov 2026</text>
+
+  <rect x="24" y="102" width="1152" height="205" rx="12" fill="#eaf2f7"/>
+  <text class="section" x="42" y="126">CONTROL AND DEBUG</text>
+  <rect class="box" x="42" y="144" width="297" height="103" rx="8"/>
+  <text class="head" x="58" y="169">J202 · Yellow 6-way</text>
+  <text class="detail" x="58" y="192">3.3V · SWCLK* · GND</text>
+  <text class="detail" x="58" y="212">SWDIO · NRST · SWO</text>
+  <text class="note" x="58" y="233">Silk in photo #20 order, left to right</text>
+  <rect class="box" x="438" y="144" width="300" height="103" rx="8"/>
+  <text class="head" x="454" y="169">U200 · LQFP64 controller</text>
+  <text class="detail" x="454" y="192">Nations N32G45x family candidate</text>
+  <text class="note" x="454" y="215">From archived firmware. Part unreadable.</text>
+  <path class="link" d="M339 195 H438"/>
+  <text class="label" x="388" y="183" text-anchor="middle">SWD</text>
+  <rect class="box" x="835" y="144" width="322" height="103" rx="8"/>
+  <text class="head" x="851" y="169">I²C-style labels near U200</text>
+  <text class="detail" x="851" y="192">3-way: SCL · GND · SDA</text>
+  <text class="detail" x="851" y="212">Separate silk: SDA · GND · SCL</text>
+  <text class="note" x="851" y="233">Bus membership unresolved</text>
+  <text class="note" x="48" y="271">* SWCLK is the normalized clock name.</text>
+  <text class="note" x="48" y="289">Voltage, numbering and routes are unverified.</text>
+  <rect x="24" y="319" width="1152" height="241" rx="12" fill="#eaf2f7"/>
+  <path class="link" d="M480 247 V267 H385 V382"/>
+  <path class="link" d="M623 247 V382" marker-end="url(#arrow)"/>
+  <text class="section" x="42" y="346">AUDIO</text>
+  <text class="label" x="375" y="346" text-anchor="end">Host MCU UART</text>
+  <text class="label" x="638" y="346">DSP control bus</text>
+  <rect class="box" x="42" y="364" width="176" height="81" rx="8"/>
+  <text class="head" x="56" y="389">U700 area</text>
+  <text class="detail" x="56" y="411">Cirrus CS8422</text>
+  <text class="note" x="56" y="431">Input route unresolved</text>
+  <rect class="box" x="253" y="382" width="224" height="84" rx="8"/>
+  <text class="head" x="267" y="408">Libre network module</text>
+  <text class="detail" x="267" y="430">LS9AD-AC11DBT-GV</text>
+  <text class="note" x="267" y="451">MH-030.030 · module J1</text>
+  <rect class="box" x="524" y="382" width="180" height="84" rx="8"/>
+  <text class="head" x="538" y="408">U400 · ADAU1761</text>
+  <text class="detail" x="538" y="430">Codec and SigmaDSP</text>
+  <text class="note" x="538" y="451">Marking: 1761BCPZ</text>
+  <rect class="unknown" x="751" y="382" width="182" height="84" rx="8"/>
+  <text class="head" x="765" y="408">U500 · Amp area</text>
+  <text class="detail" x="765" y="430">TAS5760 family lead</text>
+  <text class="note" x="765" y="451">Part and fit unverified</text>
+  <rect class="box" x="979" y="382" width="178" height="84" rx="8"/>
+  <text class="head" x="993" y="408">Output network</text>
+  <text class="detail" x="993" y="430">Inductors, caps, coils</text>
+  <text class="note" x="993" y="451">Topology unresolved</text>
+  <path class="link" d="M218 377 H376 M394 377 H524 V395" marker-end="url(#arrow)"/>
+  <path class="link" d="M477 424 H524" marker-end="url(#arrow)"/>
+  <path class="link" d="M704 424 H751" marker-end="url(#arrow)"/>
+  <path class="link" d="M933 424 H979" marker-end="url(#arrow)"/>
+  <rect class="box" x="253" y="480" width="224" height="57" rx="8"/>
+  <text class="head" x="267" y="503">RCA input jacks</text>
+  <text class="note" x="267" y="523">Front end untraced</text>
+  <path class="link" d="M477 509 H614 V466" marker-end="url(#arrow)"/>
+  <text class="note" x="705" y="513">Pads include DATA400, BCLK400,</text>
+  <text class="note" x="705" y="531">LRCK400 and DSP_MCLK400.</text>
+
+  <rect x="24" y="572" width="1152" height="109" rx="12" fill="#eaf2f7"/>
+  <text class="section" x="42" y="595">POWER AND LOADS</text>
+  <rect class="box" x="42" y="609" width="176" height="49" rx="8"/>
+  <text class="head" x="56" y="639">DC barrel jack</text>
+  <rect class="box" x="253" y="609" width="240" height="49" rx="8"/>
+  <text class="head" x="267" y="639">Regulator area · L101/L102</text>
+  <path class="link" d="M218 634 H253" marker-end="url(#arrow)"/>
+  <rect class="box" x="610" y="609" width="235" height="49" rx="8"/>
+  <text class="head" x="624" y="639">Right speaker posts (R+)</text>
+  <rect class="unknown" x="869" y="609" width="288" height="49" rx="8"/>
+  <text class="head" x="883" y="631">Internal drivers</text>
+  <text class="note" x="883" y="648">Outside the photo set</text>
+  <path class="link" d="M1068 466 V585 H727"/>
+  <path class="link" d="M1013 585 V609" marker-end="url(#arrow)"/>
+  <path class="link" d="M727 585 V609" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="42" y="705" width="17" height="16" rx="2"/>
+  <text class="legend" x="68" y="718">Photo-visible item</text>
+  <rect class="unknown" x="235" y="705" width="17" height="16" rx="2"/>
+  <text class="legend" x="262" y="718">Candidate function or unseen item</text>
+  <path class="link" d="M550 713 H591" marker-end="url(#arrow)"/>
+  <text class="legend" x="604" y="718">Proposed signal route or direction, pending measurement</text>
+</svg>

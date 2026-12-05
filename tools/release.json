@@ -1,0 +1,21 @@
+﻿{
+    "name":  "lithe-v2-runtime-2026-12-02",
+    "pinnedAt":  "2026-12-02",
+    "note":  "One release for every room. Room identity is data (device_name, device_id, host key, Wi-Fi, pairing PIN), never a separate build. Update this file deliberately when the payload changes; the deploy scripts refuse to ship anything else.",
+    "stockFirmware":  "20230502:1545",
+    "rootfs":  {
+                   "file":  "build/armv7-runtime/new_rootfs.img",
+                   "bytes":  32645120,
+                   "sha256":  "1510d0035a239428c6a5572d09bc044acccc5fc2b207559441a09102abcc1e96"
+               },
+    "runtime":  {
+                    "speakerd":  "08ba68bd406886d3871b109dabb39f76b75831f4ac8db540376fd60d8f8ffde6",
+                    "bin/bt-hci-proxy":  "6b5d334d3221ace1932aacb511ad895243625198bd2fa36e68a1ca7fd2a0ecf1",
+                    "bin/lithe-watchdog":  "25f6598655dcfb283423118e480d53af930985b042d352941c2a3ac8478d20b2"
+                },
+    "bundle":  {
+                   "file":  "tools/bundle/room-bundle.tar.gz",
+                   "bytes":  17292436,
+                   "sha256":  "bfd081f71ffcb79191d000f07d9a877c623002769f6c359ff8bfbfb049b3371b"
+               }
+}

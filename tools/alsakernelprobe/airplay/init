@@ -1,0 +1,50 @@
+#!/bin/busybox sh
+set -eu
+bb=/bin/busybox
+cleanup() {
+    if [ -n "${timing:-}" ]; then kill "$timing" 2>/dev/null || true; wait "$timing" || true; fi
+    if [ -f /tmp/receiver.log ]; then
+        $bb grep '^PCM_NATIVE_TIMING ' /tmp/receiver.log || true
+        $bb tail -n 18 /tmp/receiver.log
+    fi
+    if [ -f /tmp/nqptp.log ]; then $bb tail -n 12 /tmp/nqptp.log; fi
+    $bb poweroff -f
+}
+trap cleanup EXIT
+$bb mount -t devtmpfs devtmpfs /dev
+$bb mount -t proc proc /proc
+$bb mount -t sysfs sysfs /sys
+$bb mkdir -m 1777 /dev/shm
+$bb mount -t tmpfs -o mode=1777,size=4m tmpfs /dev/shm
+$bb hostname ap2-kernel-lab
+for name in virtio virtio_ring virtio_mmio failover net_failover virtio_net soundcore snd snd-timer snd-pcm; do
+    if [ -f "/mod/$name.ko" ]; then $bb insmod "/mod/$name.ko"; fi
+done
+$bb insmod /mod/snd-aloop.ko pcm_substreams=1
+$bb ip link set lo up
+$bb ip link set eth0 up
+address=192.0.2.2
+case " $($bb cat /proc/cmdline) " in
+    *" speaker_lab=group-4 "*) address=192.0.2.4; $bb hostname ap2-kernel-peer ;;
+esac
+$bb ip address add "$address/29" dev eth0
+$bb ip route add 224.0.0.251/32 dev eth0
+[ "$($bb ip route | $bb wc -l)" = 2 ]
+[ -z "$($bb ip route | $bb grep '^default')" ]
+echo "AP2_GUEST_UNAME $($bb uname -rm)"
+/bin/nqptp -v >/tmp/nqptp.log 2>&1 &
+timing=$!
+result=0
+set --
+case " $($bb cat /proc/cmdline) " in
+    *" speaker_lab=managed "*) set -- -stop-after-frames 66150 ;;
+    *" speaker_lab=crash "*) set -- -crash-after-frames 66150 ;;
+    *" speaker_lab=group-2 "*|*" speaker_lab=group-4 "*) set -- -group-trace ;;
+esac
+/bin/airplayprobe -ptp-lab -scheduled-output -startup-silence -alsa-kernel "$@" >/tmp/probe.json || result=$?
+printf 'AP2_GUEST_RESULT '
+$bb cat /tmp/probe.json
+if [ -f /tmp/sps-native/private-receiver.log ]; then
+    $bb mv /tmp/sps-native/private-receiver.log /tmp/receiver.log
+fi
+echo "AP2_GUEST_EXIT $result"

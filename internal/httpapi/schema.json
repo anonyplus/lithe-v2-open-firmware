@@ -1,0 +1,1872 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:speakerplatform:api:v1:1.3",
+  "title": "Speaker platform API v1.3",
+  "description": "Named schemas are in $defs. Apply the endpoint's definition. Unobserved MCU values are null.",
+  "$defs": {
+    "setting": {
+      "type": "object",
+      "properties": {
+        "desired": {
+          "type": [
+            "integer",
+            "boolean",
+            "null"
+          ]
+        },
+        "reported": {
+          "type": [
+            "integer",
+            "boolean",
+            "null"
+          ]
+        },
+        "fresh": {
+          "type": "boolean"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provenance": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "desired",
+        "reported",
+        "fresh",
+        "observed_at",
+        "provenance"
+      ],
+      "additionalProperties": true
+    },
+    "componentHealth": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "stopped",
+            "unobserved",
+            "responding",
+            "degraded",
+            "unknown"
+          ]
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "last_success_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_failure_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "consecutive_failures": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "status",
+        "evidence",
+        "last_success_at",
+        "last_failure_at",
+        "consecutive_failures"
+      ],
+      "additionalProperties": true
+    },
+    "health": {
+      "type": "object",
+      "properties": {
+        "management": {
+          "$ref": "#/$defs/componentHealth"
+        },
+        "simulated_control": {
+          "$ref": "#/$defs/componentHealth"
+        },
+        "hardware_link": {
+          "$ref": "#/$defs/componentHealth"
+        },
+        "mcu": {
+          "$ref": "#/$defs/componentHealth"
+        },
+        "receivers": {
+          "$ref": "#/$defs/componentHealth"
+        },
+        "audio": {
+          "$ref": "#/$defs/componentHealth"
+        }
+      },
+      "required": [
+        "management",
+        "simulated_control",
+        "hardware_link",
+        "mcu",
+        "receivers",
+        "audio"
+      ],
+      "additionalProperties": true
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "reported": {
+          "type": "string",
+          "enum": [
+            "unknown",
+            "none",
+            "airplay",
+            "cast",
+            "spotify",
+            "bluetooth",
+            "aux",
+            "announcement"
+          ]
+        },
+        "fresh": {
+          "type": "boolean"
+        },
+        "observed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provenance": {
+          "type": "string"
+        },
+        "arbitration": {
+          "type": "string",
+          "enum": [
+            "unimplemented",
+            "awaiting_adapter",
+            "simulated"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/sourcePolicy"
+        }
+      },
+      "required": [
+        "reported",
+        "fresh",
+        "observed_at",
+        "provenance",
+        "arbitration"
+      ],
+      "additionalProperties": true
+    },
+    "snapshot": {
+      "type": "object",
+      "properties": {
+        "api_version": {
+          "const": 1
+        },
+        "schema_version": {
+          "const": "1.3"
+        },
+        "boot_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "backend": {
+          "enum": [
+            "simulated",
+            "uart"
+          ]
+        },
+        "hardware_connected": {
+          "type": "boolean"
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "treble": {
+              "$ref": "#/$defs/setting"
+            },
+            "mid": {
+              "$ref": "#/$defs/setting"
+            },
+            "bass": {
+              "$ref": "#/$defs/setting"
+            },
+            "preset_index": {
+              "$ref": "#/$defs/setting"
+            },
+            "loudness": {
+              "$ref": "#/$defs/setting"
+            },
+            "night_mode": {
+              "$ref": "#/$defs/setting"
+            },
+            "balance": {
+              "$ref": "#/$defs/setting"
+            },
+            "output": {
+              "$ref": "#/$defs/setting"
+            },
+            "bluetooth_available": {
+              "$ref": "#/$defs/setting"
+            },
+            "aux_available": {
+              "$ref": "#/$defs/setting"
+            },
+            "airplay_available": {
+              "$ref": "#/$defs/setting"
+            },
+            "airplay_auth_enabled": {
+              "$ref": "#/$defs/setting"
+            },
+            "bluetooth_pairable": {
+              "$ref": "#/$defs/setting"
+            },
+            "bluetooth_pin_enabled": {
+              "$ref": "#/$defs/setting"
+            },
+            "bluetooth_pin_set": {
+              "$ref": "#/$defs/setting"
+            },
+            "cast_available": {
+              "$ref": "#/$defs/setting"
+            },
+            "spotify_available": {
+              "$ref": "#/$defs/setting"
+            },
+            "aux_exclusive": {
+              "$ref": "#/$defs/setting"
+            },
+            "volume_automation": {
+              "$ref": "#/$defs/setting"
+            },
+            "volume_aes67_mic": {
+              "$ref": "#/$defs/setting"
+            },
+            "volume_phone_ptt": {
+              "$ref": "#/$defs/setting"
+            },
+            "airplay_password_set": {
+              "$ref": "#/$defs/setting"
+            },
+            "loudness_bass": {
+              "$ref": "#/$defs/setting"
+            },
+            "loudness_mid": {
+              "$ref": "#/$defs/setting"
+            },
+            "loudness_treble": {
+              "$ref": "#/$defs/setting"
+            },
+            "eq_bass_effective": {
+              "$ref": "#/$defs/setting"
+            },
+            "eq_mid_effective": {
+              "$ref": "#/$defs/setting"
+            },
+            "eq_treble_effective": {
+              "$ref": "#/$defs/setting"
+            },
+            "announcement_output": {
+              "$ref": "#/$defs/setting"
+            }
+          },
+          "required": [
+            "treble",
+            "mid",
+            "bass",
+            "preset_index",
+            "loudness",
+            "night_mode",
+            "balance",
+            "output",
+            "bluetooth_available",
+            "aux_available"
+          ],
+          "additionalProperties": true
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "health": {
+          "$ref": "#/$defs/health"
+        }
+      },
+      "required": [
+        "api_version",
+        "schema_version",
+        "boot_id",
+        "revision",
+        "backend",
+        "hardware_connected",
+        "settings",
+        "source",
+        "health"
+      ],
+      "additionalProperties": true
+    },
+    "command": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "field": {
+          "enum": [
+            "treble",
+            "mid",
+            "bass",
+            "preset_index",
+            "loudness",
+            "night_mode",
+            "balance",
+            "output",
+            "bluetooth_available",
+            "aux_available",
+            "airplay_available",
+            "airplay_auth_enabled",
+            "bluetooth_pairable",
+            "bluetooth_pin_enabled",
+            "cast_available",
+            "spotify_available",
+            "aux_exclusive",
+            "volume_automation",
+            "volume_aes67_mic",
+            "volume_phone_ptt",
+            "loudness_bass",
+            "loudness_mid",
+            "loudness_treble",
+            "announcement_output"
+          ]
+        },
+        "value": {
+          "type": [
+            "integer",
+            "boolean"
+          ]
+        },
+        "status": {
+          "enum": [
+            "accepted",
+            "running",
+            "confirmed",
+            "failed",
+            "outcome_unknown",
+            "expired_before_dispatch"
+          ]
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "accepted_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "field",
+        "value",
+        "status",
+        "evidence",
+        "accepted_at",
+        "expires_at"
+      ],
+      "additionalProperties": true
+    },
+    "event": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "snapshot",
+            "command",
+            "source",
+            "source_command",
+            "hardware_audio"
+          ]
+        },
+        "snapshot": {
+          "$ref": "#/$defs/snapshot"
+        },
+        "command": {
+          "$ref": "#/$defs/command"
+        },
+        "source_command": {
+          "$ref": "#/$defs/sourceCommand"
+        }
+      },
+      "required": [
+        "type",
+        "snapshot"
+      ],
+      "additionalProperties": true
+    },
+    "submit": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "field": {
+          "enum": [
+            "treble",
+            "mid",
+            "bass",
+            "preset_index",
+            "loudness",
+            "night_mode",
+            "balance",
+            "output",
+            "bluetooth_available",
+            "aux_available",
+            "airplay_available",
+            "airplay_auth_enabled",
+            "bluetooth_pairable",
+            "bluetooth_pin_enabled",
+            "cast_available",
+            "spotify_available",
+            "aux_exclusive",
+            "volume_automation",
+            "volume_aes67_mic",
+            "volume_phone_ptt",
+            "loudness_bass",
+            "loudness_mid",
+            "loudness_treble",
+            "announcement_output"
+          ]
+        },
+        "value": {
+          "type": [
+            "integer",
+            "boolean"
+          ]
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 5000
+        }
+      },
+      "required": [
+        "id",
+        "field",
+        "value"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": [
+                  "loudness",
+                  "night_mode",
+                  "bluetooth_available",
+                  "aux_available"
+                ]
+              }
+            },
+            "required": [
+              "field"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "boolean"
+              }
+            }
+          },
+          "else": {
+            "if": {
+              "properties": {
+                "field": {
+                  "enum": [
+                    "airplay_available",
+                    "airplay_auth_enabled",
+                    "bluetooth_pairable",
+                    "bluetooth_pin_enabled",
+                    "cast_available",
+                    "spotify_available",
+                    "aux_exclusive"
+                  ]
+                }
+              },
+              "required": [
+                "field"
+              ]
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  ]
+                }
+              }
+            },
+            "else": {
+              "if": {
+                "properties": {
+                  "field": {
+                    "enum": [
+                      "volume_automation",
+                      "volume_aes67_mic",
+                      "volume_phone_ptt"
+                    ]
+                  }
+                },
+                "required": [
+                  "field"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "value": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "value": {
+                    "type": "integer",
+                    "minimum": -6,
+                    "maximum": 6
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "const": "preset_index"
+              }
+            },
+            "required": [
+              "field"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": [
+                  "output",
+                  "announcement_output"
+                ]
+              }
+            },
+            "required": [
+              "field"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              }
+            }
+          }
+        }
+      ]
+    },
+    "commandResponse": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "$ref": "#/$defs/command"
+        },
+        "replayed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "command",
+        "replayed"
+      ],
+      "additionalProperties": true
+    },
+    "capabilities": {
+      "type": "object",
+      "properties": {
+        "api_version": {
+          "const": 1
+        },
+        "schema_version": {
+          "const": "1.3"
+        },
+        "schema_url": {
+          "const": "/v1/schema"
+        },
+        "backend": {
+          "enum": [
+            "simulated",
+            "uart"
+          ]
+        },
+        "hardware_connected": {
+          "type": "boolean"
+        },
+        "fields": {
+          "type": "object",
+          "properties": {
+            "treble": {
+              "type": "object",
+              "properties": {
+                "Command": {
+                  "type": "integer"
+                },
+                "Getter": {
+                  "type": "integer"
+                },
+                "Setter": {
+                  "type": "integer"
+                },
+                "Kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "Command",
+                "Getter",
+                "Setter",
+                "Kind"
+              ],
+              "additionalProperties": true
+            },
+            "mid": {
+              "type": "object",
+              "properties": {
+                "Command": {
+                  "type": "integer"
+                },
+                "Getter": {
+                  "type": "integer"
+                },
+                "Setter": {
+                  "type": "integer"
+                },
+                "Kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "Command",
+                "Getter",
+                "Setter",
+                "Kind"
+              ],
+              "additionalProperties": true
+            },
+            "bass": {
+              "type": "object",
+              "properties": {
+                "Command": {
+                  "type": "integer"
+                },
+                "Getter": {
+                  "type": "integer"
+                },
+                "Setter": {
+                  "type": "integer"
+                },
+                "Kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "Command",
+                "Getter",
+                "Setter",
+                "Kind"
+              ],
+              "additionalProperties": true
+            },
+            "preset_index": {
+              "type": "object",
+              "properties": {
+                "Command": {
+                  "type": "integer"
+                },
+                "Getter": {
+                  "type": "integer"
+                },
+                "Setter": {
+                  "type": "integer"
+                },
+                "Kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "Command",
+                "Getter",
+                "Setter",
+                "Kind"
+              ],
+              "additionalProperties": true
+            },
+            "loudness": {
+              "type": "object",
+              "properties": {
+                "Command": {
+                  "type": "integer"
+                },
+                "Getter": {
+                  "type": "integer"
+                },
+                "Setter": {
+                  "type": "integer"
+                },
+                "Kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "Command",
+                "Getter",
+                "Setter",
+                "Kind"
+              ],
+              "additionalProperties": true
+            },
+            "night_mode": {
+              "type": "object",
+              "properties": {
+                "Command": {
+                  "type": "integer"
+                },
+                "Getter": {
+                  "type": "integer"
+                },
+                "Setter": {
+                  "type": "integer"
+                },
+                "Kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "Command",
+                "Getter",
+                "Setter",
+                "Kind"
+              ],
+              "additionalProperties": true
+            },
+            "balance": {
+              "type": "object",
+              "properties": {
+                "Command": {
+                  "type": "integer"
+                },
+                "Getter": {
+                  "type": "integer"
+                },
+                "Setter": {
+                  "type": "integer"
+                },
+                "Kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "Command",
+                "Getter",
+                "Setter",
+                "Kind"
+              ],
+              "additionalProperties": true
+            },
+            "output": {
+              "type": "object",
+              "properties": {
+                "Command": {
+                  "type": "integer"
+                },
+                "Getter": {
+                  "type": "integer"
+                },
+                "Setter": {
+                  "type": "integer"
+                },
+                "Kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "Command",
+                "Getter",
+                "Setter",
+                "Kind"
+              ],
+              "additionalProperties": true
+            },
+            "bluetooth_available": {
+              "type": "object",
+              "properties": {
+                "Command": {
+                  "type": "integer"
+                },
+                "Getter": {
+                  "type": "integer"
+                },
+                "Setter": {
+                  "type": "integer"
+                },
+                "Kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "Command",
+                "Getter",
+                "Setter",
+                "Kind"
+              ],
+              "additionalProperties": true
+            },
+            "aux_available": {
+              "type": "object",
+              "properties": {
+                "Command": {
+                  "type": "integer"
+                },
+                "Getter": {
+                  "type": "integer"
+                },
+                "Setter": {
+                  "type": "integer"
+                },
+                "Kind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "Command",
+                "Getter",
+                "Setter",
+                "Kind"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "required": [
+            "treble",
+            "mid",
+            "bass",
+            "preset_index",
+            "loudness",
+            "night_mode",
+            "balance",
+            "output",
+            "bluetooth_available",
+            "aux_available"
+          ],
+          "additionalProperties": true
+        },
+        "recovery_actions": {
+          "type": "array",
+          "maxItems": 0
+        },
+        "event_transport": {
+          "const": "sse"
+        },
+        "source_control": {
+          "type": "object",
+          "properties": {
+            "available": {
+              "type": "boolean"
+            },
+            "reason": {
+              "enum": [
+                "no_receiver_adapter",
+                "simulated_only"
+              ]
+            },
+            "mode": {
+              "enum": [
+                "unavailable",
+                "simulated"
+              ]
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "airplay",
+                  "cast",
+                  "spotify",
+                  "bluetooth",
+                  "aux",
+                  "announcement"
+                ]
+              },
+              "maxItems": 6,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "available",
+            "reason"
+          ],
+          "additionalProperties": true
+        },
+        "software_fields": {
+          "type": "object",
+          "properties": {
+            "airplay_available": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "bool"
+                },
+                "minimum": {
+                  "const": 0
+                },
+                "maximum": {
+                  "const": 1
+                },
+                "scope": {
+                  "const": "daemon_policy"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            },
+            "airplay_auth_enabled": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "bool"
+                },
+                "minimum": {
+                  "const": 0
+                },
+                "maximum": {
+                  "const": 1
+                },
+                "scope": {
+                  "const": "daemon_policy"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            },
+            "bluetooth_pairable": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "bool"
+                },
+                "minimum": {
+                  "const": 0
+                },
+                "maximum": {
+                  "const": 1
+                },
+                "scope": {
+                  "const": "daemon_policy"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            },
+            "bluetooth_pin_enabled": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "bool"
+                },
+                "minimum": {
+                  "const": 0
+                },
+                "maximum": {
+                  "const": 1
+                },
+                "scope": {
+                  "const": "daemon_policy"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            },
+            "cast_available": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "bool"
+                },
+                "minimum": {
+                  "const": 0
+                },
+                "maximum": {
+                  "const": 1
+                },
+                "scope": {
+                  "const": "daemon_policy"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            },
+            "spotify_available": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "bool"
+                },
+                "minimum": {
+                  "const": 0
+                },
+                "maximum": {
+                  "const": 1
+                },
+                "scope": {
+                  "const": "daemon_policy"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            },
+            "aux_exclusive": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "bool"
+                },
+                "minimum": {
+                  "const": 0
+                },
+                "maximum": {
+                  "const": 1
+                },
+                "scope": {
+                  "const": "daemon_policy"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            },
+            "volume_automation": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "volume"
+                },
+                "minimum": {
+                  "const": 0
+                },
+                "maximum": {
+                  "const": 100
+                },
+                "scope": {
+                  "const": "daemon_policy"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            },
+            "volume_aes67_mic": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "volume"
+                },
+                "minimum": {
+                  "const": 0
+                },
+                "maximum": {
+                  "const": 100
+                },
+                "scope": {
+                  "const": "daemon_policy"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            },
+            "volume_phone_ptt": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "volume"
+                },
+                "minimum": {
+                  "const": 0
+                },
+                "maximum": {
+                  "const": 100
+                },
+                "scope": {
+                  "const": "daemon_policy"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            },
+            "loudness_bass": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "eq_offset"
+                },
+                "minimum": {
+                  "const": -6
+                },
+                "maximum": {
+                  "const": 6
+                },
+                "scope": {
+                  "const": "daemon_dsp"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            },
+            "loudness_mid": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "eq_offset"
+                },
+                "minimum": {
+                  "const": -6
+                },
+                "maximum": {
+                  "const": 6
+                },
+                "scope": {
+                  "const": "daemon_dsp"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            },
+            "loudness_treble": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "eq_offset"
+                },
+                "minimum": {
+                  "const": -6
+                },
+                "maximum": {
+                  "const": 6
+                },
+                "scope": {
+                  "const": "daemon_dsp"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            },
+            "announcement_output": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "output_mode"
+                },
+                "minimum": {
+                  "const": 0
+                },
+                "maximum": {
+                  "const": 3
+                },
+                "scope": {
+                  "const": "daemon_dsp"
+                },
+                "physical_effect_verified": {
+                  "const": false
+                }
+              },
+              "required": [
+                "kind",
+                "minimum",
+                "maximum",
+                "scope",
+                "physical_effect_verified"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "required": [
+            "airplay_available",
+            "airplay_auth_enabled",
+            "bluetooth_pairable",
+            "bluetooth_pin_enabled",
+            "cast_available",
+            "spotify_available",
+            "aux_exclusive",
+            "volume_automation",
+            "volume_aes67_mic",
+            "volume_phone_ptt"
+          ],
+          "additionalProperties": true
+        },
+        "runtime_fingerprint": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{64})?$"
+        }
+      },
+      "required": [
+        "api_version",
+        "schema_version",
+        "schema_url",
+        "backend",
+        "hardware_connected",
+        "fields",
+        "recovery_actions",
+        "event_transport"
+      ],
+      "additionalProperties": true
+    },
+    "sourceTicket": {
+      "type": "object",
+      "properties": {
+        "boot_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "boot_id",
+        "sequence"
+      ],
+      "additionalProperties": true
+    },
+    "emptySourceTicket": {
+      "type": "object",
+      "properties": {
+        "boot_id": {
+          "const": ""
+        },
+        "sequence": {
+          "const": 0
+        }
+      },
+      "required": [
+        "boot_id",
+        "sequence"
+      ],
+      "additionalProperties": true
+    },
+    "sourceSession": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "enum": [
+            "airplay",
+            "cast",
+            "spotify",
+            "bluetooth",
+            "aux",
+            "announcement"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "owner": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        }
+      },
+      "required": [
+        "source",
+        "id",
+        "owner",
+        "priority"
+      ],
+      "additionalProperties": true
+    },
+    "emptySourceSession": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "const": ""
+        },
+        "id": {
+          "const": ""
+        },
+        "owner": {
+          "const": ""
+        },
+        "priority": {
+          "const": 0
+        }
+      },
+      "required": [
+        "source",
+        "id",
+        "owner",
+        "priority"
+      ],
+      "additionalProperties": true
+    },
+    "sourceLease": {
+      "type": "object",
+      "properties": {
+        "ticket": {
+          "$ref": "#/$defs/sourceTicket"
+        },
+        "session": {
+          "$ref": "#/$defs/sourceSession"
+        }
+      },
+      "required": [
+        "ticket",
+        "session"
+      ],
+      "additionalProperties": true
+    },
+    "sourceAction": {
+      "type": "object",
+      "properties": {
+        "ticket": {
+          "$ref": "#/$defs/sourceTicket"
+        },
+        "operation": {
+          "enum": [
+            "verify_idle",
+            "start",
+            "stop"
+          ]
+        },
+        "session": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sourceSession"
+            },
+            {
+              "$ref": "#/$defs/emptySourceSession"
+            }
+          ]
+        },
+        "lease": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sourceTicket"
+            },
+            {
+              "$ref": "#/$defs/emptySourceTicket"
+            }
+          ]
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "deadline": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ticket",
+        "operation",
+        "session",
+        "lease",
+        "issued_at",
+        "deadline"
+      ],
+      "additionalProperties": true
+    },
+    "sourcePolicy": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "phase": {
+          "enum": [
+            "unknown",
+            "idle",
+            "active",
+            "verifying",
+            "starting",
+            "releasing"
+          ]
+        },
+        "output_known": {
+          "type": "boolean"
+        },
+        "active": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sourceLease"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requested": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sourceSession"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pending": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sourceAction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attempted": {
+          "type": "boolean"
+        },
+        "outcome": {
+          "enum": [
+            "unobserved",
+            "in_progress",
+            "completed",
+            "not_applied",
+            "outcome_unknown",
+            "expired_before_dispatch",
+            "cancelled_before_dispatch",
+            "ticket_exhausted",
+            "controller_stopped"
+          ]
+        }
+      },
+      "required": [
+        "revision",
+        "phase",
+        "output_known",
+        "active",
+        "requested",
+        "pending",
+        "attempted",
+        "outcome"
+      ],
+      "additionalProperties": true
+    },
+    "sourceCommand": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "status": {
+          "enum": [
+            "accepted",
+            "running",
+            "confirmed",
+            "failed",
+            "outcome_unknown",
+            "expired_before_dispatch"
+          ]
+        },
+        "evidence": {
+          "const": "simulated_only"
+        },
+        "error": {
+          "type": "string"
+        },
+        "accepted_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "operation": {
+          "enum": [
+            "select",
+            "release",
+            "reconcile"
+          ]
+        },
+        "source": {
+          "enum": [
+            "airplay",
+            "cast",
+            "spotify",
+            "bluetooth",
+            "aux",
+            "announcement"
+          ]
+        },
+        "session_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "takeover": {
+          "type": "boolean"
+        },
+        "lease": {
+          "$ref": "#/$defs/sourceTicket"
+        },
+        "policy": {
+          "$ref": "#/$defs/sourcePolicy"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "evidence",
+        "accepted_at",
+        "expires_at",
+        "operation",
+        "takeover"
+      ],
+      "additionalProperties": true
+    },
+    "sourceCommandResponse": {
+      "type": "object",
+      "properties": {
+        "source_command": {
+          "$ref": "#/$defs/sourceCommand"
+        },
+        "replayed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "source_command",
+        "replayed"
+      ],
+      "additionalProperties": true
+    },
+    "sourceRequestLease": {
+      "type": "object",
+      "properties": {
+        "boot_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "boot_id",
+        "sequence"
+      ],
+      "additionalProperties": false
+    },
+    "sourceSubmit": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "operation": {
+          "enum": [
+            "select",
+            "release",
+            "reconcile"
+          ]
+        },
+        "source": {
+          "enum": [
+            "airplay",
+            "cast",
+            "spotify",
+            "bluetooth",
+            "aux",
+            "announcement"
+          ]
+        },
+        "session_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "takeover": {
+          "type": "boolean"
+        },
+        "lease": {
+          "$ref": "#/$defs/sourceRequestLease"
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 15000
+        }
+      },
+      "required": [
+        "id",
+        "operation"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "select"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "source",
+              "session_id"
+            ],
+            "properties": {
+              "lease": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "release"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "lease"
+            ],
+            "properties": {
+              "source": false,
+              "session_id": false,
+              "takeover": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "reconcile"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [],
+            "properties": {
+              "source": false,
+              "session_id": false,
+              "takeover": false,
+              "lease": false
+            }
+          }
+        }
+      ]
+    }
+  }
+}

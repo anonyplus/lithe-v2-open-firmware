@@ -1,0 +1,16 @@
+{
+  "rooms": [
+    {
+      "id": "living-room",
+      "name": "Living Room 01",
+      "ip": "192.0.2.55",
+      "mac": "AA:BB:CC:DD:EE:FF"
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen",
+      "ip": "192.0.2.56",
+      "mac": "AA:BB:CC:DD:EE:00"
+    }
+  ]
+}

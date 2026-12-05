@@ -1,0 +1,16 @@
+#!/bin/busybox sh
+set -eu
+/bin/busybox mount -t devtmpfs devtmpfs /dev
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sysfs /sys
+export LD_LIBRARY_PATH=/lib
+for module in soundcore snd snd-timer snd-pcm; do
+    if [ -f "/mod/$module.ko" ]; then /bin/busybox insmod "/mod/$module.ko"; fi
+done
+/bin/busybox insmod /mod/snd-aloop.ko pcm_substreams=1
+echo "ALSA_KERNEL_UNAME $(/bin/busybox uname -rm)"
+/bin/busybox cat /proc/asound/cards
+result=0
+/bin/alsakernelprobe || result=$?
+echo "ALSA_KERNEL_EXIT $result"
+/bin/busybox poweroff -f

@@ -1,0 +1,48 @@
+# Bounded read-only inventory for the stock V2 diagnostic dispatcher.
+# Usage:
+#   python tools/firmware/diag_read.py 192.0.2.202 \
+#       --commands-file tools/firmware/diag_readonly_commands.txt
+#
+# One connection per line. Do not add writes, service control, audio, mounts or
+# firmware operations. Names in brackets note behaviour measured on 17 Nov 2026.
+
+# Identity and boot
+uname -a
+cat /proc/version
+cat /proc/cmdline
+
+# Kernel modules and USB
+lsmod
+ls /sys/bus/usb/devices
+ls /sys/class/udc
+ls -l /proc/config.gz
+ls -la /lib/modules/3.8.13-mrvl/kernel/drivers/net/usb/
+ls -la /lib/modules/3.8.13-mrvl/kernel/drivers/bluetooth/
+busybox grep usb /lib/modules/3.8.13-mrvl/modules.builtin
+
+# Bluetooth
+ls /sys/class/bluetooth
+ls -la /etc/bluetooth/
+ls -la /system/etc/bluetooth/
+cat /sys/class/bluetooth/hci0/address
+
+# Audio
+cat /proc/asound/cards
+cat /proc/asound/pcm
+cat /proc/asound/version
+ls -l /dev/snd/
+# hw_params exists only while a stream is open; reading it is still read-only.
+cat /proc/asound/card0/pcm0p/sub0/hw_params
+
+# Memory, storage and mounts
+# [free and mount return empty on this shell; use the /proc files instead]
+busybox head -8 /proc/meminfo
+busybox cat /proc/partitions
+busybox cat /proc/mounts
+df -h /tmp /lsync
+ls -la /lsync/
+
+# ABI and available tools
+ls -l /lib/libc.so.6
+/lib/libc.so.6
+busybox which aplay arecord
