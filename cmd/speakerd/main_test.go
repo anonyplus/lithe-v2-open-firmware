@@ -1,7 +1,9 @@
 package main
 
 import (
+	"sync"
 	"testing"
+	"time"
 
 	"speakerplatform/internal/airplay"
 	"speakerplatform/internal/control"
@@ -9,14 +11,23 @@ import (
 
 type spyHardwareAudioBackend struct {
 	control.Simulated
+	mu     sync.Mutex
 	source string
+	volume int
+	muted  bool
 	calls  []control.HardwareAudioUpdate
 }
 
 var _ control.HardwareAudioUpdater = (*spyHardwareAudioBackend)(nil)
 
 func (b *spyHardwareAudioBackend) HardwareAudioStatus() control.HardwareAudioState {
-	return control.HardwareAudioState{Source: b.source}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return control.HardwareAudioState{
+		Source: b.source,
+		Volume: b.volume,
+		Muted:  b.muted,
+	}
 }
 
 func (b *spyHardwareAudioBackend) SetHardwareAudio(volume *int, muted *bool, source *string) (control.HardwareAudioState, error) {
@@ -28,11 +39,45 @@ func (b *spyHardwareAudioBackend) SetHardwareAudio(volume *int, muted *bool, sou
 }
 
 func (b *spyHardwareAudioBackend) UpdateHardwareAudio(req control.HardwareAudioUpdate) (control.HardwareAudioState, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	b.calls = append(b.calls, req)
 	if req.Source != nil {
 		b.source = *req.Source
 	}
-	return b.HardwareAudioStatus(), nil
+	if req.Volume != nil {
+		b.volume = *req.Volume
+	}
+	if req.Muted != nil {
+		b.muted = *req.Muted
+	}
+	return control.HardwareAudioState{
+		Source: b.source,
+		Volume: b.volume,
+		Muted:  b.muted,
+	}, nil
+}
+
+func (b *spyHardwareAudioBackend) snapshotCalls() []control.HardwareAudioUpdate {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := make([]control.HardwareAudioUpdate, len(b.calls))
+	copy(out, b.calls)
+	return out
+}
+
+func (b *spyHardwareAudioBackend) waitCalls(t *testing.T, want int) []control.HardwareAudioUpdate {
+	t.Helper()
+	deadline := time.Now().Add(500 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		if calls := b.snapshotCalls(); len(calls) >= want {
+			return calls
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	calls := b.snapshotCalls()
+	t.Fatalf("timed out waiting for %d UpdateHardwareAudio calls, got %d (%+v)", want, len(calls), calls)
+	return calls
 }
 
 func TestSetPlaybackPrioritySkipsRedundantWifiSourceSwitch(t *testing.T) {
@@ -93,21 +138,23 @@ func TestUpdateAirPlayMetadataAppliesAppleVolumeOnly(t *testing.T) {
 		t.Fatalf("expected Android/HA AirPlay pvol to be ignored, got %+v", backend.calls)
 	}
 
-	// Standard Apple sender applies volume and deduplicates identical repeats.
+	// Standard Apple sender applies volume asynchronously and deduplicates identical repeats.
 	appleMeta := airplay.Metadata{
 		Active: true, RawAgent: "AirPlay/745.10", ClientName: "iPhone", HasVolume: true, VolumeDB: -15, VolumePercent: 50,
 	}
 	adapter.UpdateAirPlayMetadata(appleMeta)
 	adapter.UpdateAirPlayMetadata(appleMeta)
-	if len(backend.calls) != 1 || backend.calls[0].Volume == nil || *backend.calls[0].Volume != 50 || backend.calls[0].Muted == nil || *backend.calls[0].Muted {
-		t.Fatalf("expected one unmuted volume=50 update, got %+v", backend.calls)
+	calls := backend.waitCalls(t, 1)
+	if len(calls) != 1 || calls[0].Volume == nil || *calls[0].Volume != 50 || calls[0].Muted == nil || *calls[0].Muted {
+		t.Fatalf("expected one unmuted volume=50 update, got %+v", calls)
 	}
 
 	// Mute pvol (-144 dB) mutes hardware output without overwriting stored volume level.
 	adapter.UpdateAirPlayMetadata(airplay.Metadata{
 		Active: true, RawAgent: "AirPlay/745.10", ClientName: "iPhone", HasVolume: true, VolumeDB: -144, VolumePercent: 0, Muted: true,
 	})
-	if len(backend.calls) != 2 || backend.calls[1].Muted == nil || !*backend.calls[1].Muted || backend.calls[1].Volume != nil {
-		t.Fatalf("expected second call to mute hardware output only, got %+v", backend.calls)
+	calls = backend.waitCalls(t, 2)
+	if len(calls) != 2 || calls[1].Muted == nil || !*calls[1].Muted || calls[1].Volume != nil {
+		t.Fatalf("expected second call to mute hardware output only, got %+v", calls)
 	}
 }

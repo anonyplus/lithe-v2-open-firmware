@@ -959,6 +959,8 @@ type daemonPolicyAdapter struct {
 	systemActionBusy atomic.Bool
 	playbackMu        sync.RWMutex
 	airplayMeta       airplay.Metadata
+	airplayVolOnce    sync.Once
+	airplayVolCh      chan airplayVolumeRequest
 	airplayVolApplied bool
 	lastAirPlayVolPct int
 	lastAirPlayMuted  bool
@@ -1875,6 +1877,55 @@ func (a *daemonPolicyAdapter) IsHighPriorityActive() bool {
 	return a.priorityLevel == "high" && (a.priorityExpires.IsZero() || time.Now().Before(a.priorityExpires))
 }
 
+type airplayVolumeRequest struct {
+	pct    int
+	muted  bool
+	db     float64
+	client string
+}
+
+func (a *daemonPolicyAdapter) enqueueAirPlayVolume(req airplayVolumeRequest) {
+	a.airplayVolOnce.Do(func() {
+		a.airplayVolCh = make(chan airplayVolumeRequest, 1)
+		go func() {
+			for r := range a.airplayVolCh {
+				a.applyAirPlayVolume(r)
+			}
+		}()
+	})
+	for attempts := 0; attempts < 3; attempts++ {
+		select {
+		case a.airplayVolCh <- req:
+			return
+		default:
+			select {
+			case <-a.airplayVolCh:
+			default:
+			}
+		}
+	}
+}
+
+func (a *daemonPolicyAdapter) applyAirPlayVolume(req airplayVolumeRequest) {
+	if a.engine == nil {
+		return
+	}
+	hw := a.engine.HardwareAudioStatus()
+	if hw.Muted == req.muted && (req.muted || hw.Volume == req.pct) {
+		return
+	}
+	if req.muted {
+		muted := true
+		_, _ = a.engine.UpdateHardwareAudio(control.HardwareAudioUpdate{Muted: &muted})
+	} else {
+		vol := req.pct
+		muted := false
+		_, _ = a.engine.UpdateHardwareAudio(control.HardwareAudioUpdate{Volume: &vol, Muted: &muted})
+	}
+	fmt.Printf("airplay pvol -> hw audio vol=%d muted=%v (db=%.2f client=%q)\n",
+		req.pct, req.muted, req.db, req.client)
+}
+
 func shouldApplyAirPlayVolume(meta airplay.Metadata) bool {
 	if !meta.Active || !meta.HasVolume {
 		return false
@@ -1906,16 +1957,12 @@ func (a *daemonPolicyAdapter) UpdateAirPlayMetadata(meta airplay.Metadata) {
 	a.playbackMu.Unlock()
 
 	if apply && a.engine != nil {
-		if meta.Muted {
-			muted := true
-			_, _ = a.engine.UpdateHardwareAudio(control.HardwareAudioUpdate{Muted: &muted})
-		} else {
-			vol := meta.VolumePercent
-			muted := false
-			_, _ = a.engine.UpdateHardwareAudio(control.HardwareAudioUpdate{Volume: &vol, Muted: &muted})
-		}
-		fmt.Printf("airplay pvol -> hw audio vol=%d muted=%v (db=%.2f client=%q)\n",
-			meta.VolumePercent, meta.Muted, meta.VolumeDB, meta.ClientName)
+		a.enqueueAirPlayVolume(airplayVolumeRequest{
+			pct:    meta.VolumePercent,
+			muted:  meta.Muted,
+			db:     meta.VolumeDB,
+			client: meta.ClientName,
+		})
 	}
 	a.notifyHardwareAudioChanged()
 }
