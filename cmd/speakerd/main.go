@@ -1930,14 +1930,20 @@ func shouldApplyAirPlayVolume(meta airplay.Metadata) bool {
 	if !meta.Active || !meta.HasVolume {
 		return false
 	}
-	if meta.RawAgent == "AirPlay/550.10" || meta.RawAgent == "AirPlay/320.20" {
+	raw := strings.TrimSpace(meta.RawAgent)
+	if raw == "" || raw == "AirPlay/550.10" || raw == "AirPlay/320.20" {
 		return false
 	}
-	lowAgent := strings.ToLower(meta.RawAgent)
-	if meta.ClientIP == "192.0.2.13" || strings.Contains(lowAgent, "cliairplay") || strings.Contains(lowAgent, "musicassistant") {
+	lowAgent := strings.ToLower(raw)
+	if meta.ClientIP == "192.0.2.13" ||
+		strings.Contains(lowAgent, "cliairplay") ||
+		strings.Contains(lowAgent, "musicassistant") ||
+		strings.Contains(lowAgent, "airplay2caster") {
 		return false
 	}
-	return true
+	return strings.HasPrefix(lowAgent, "airplay/") ||
+		strings.HasPrefix(lowAgent, "itunes/") ||
+		strings.HasPrefix(lowAgent, "mediaremotetv")
 }
 
 func (a *daemonPolicyAdapter) UpdateAirPlayMetadata(meta airplay.Metadata) {

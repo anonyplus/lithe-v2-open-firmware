@@ -127,15 +127,21 @@ func TestUpdateAirPlayMetadataAppliesAppleVolumeOnly(t *testing.T) {
 	adapter := &daemonPolicyAdapter{engine: engine}
 	engine.SetSoftwarePolicyHook(adapter)
 
-	// Android app and HA senders must not trigger hardware volume changes via pvol.
+	// Empty RawAgent, Android app, and HA senders must not trigger hardware volume changes via pvol.
+	adapter.UpdateAirPlayMetadata(airplay.Metadata{
+		Active: true, RawAgent: "", ClientIP: "192.0.2.56", HasVolume: true, VolumeDB: 0, VolumePercent: 100,
+	})
 	adapter.UpdateAirPlayMetadata(airplay.Metadata{
 		Active: true, RawAgent: "AirPlay/550.10", HasVolume: true, VolumePercent: 60,
 	})
 	adapter.UpdateAirPlayMetadata(airplay.Metadata{
+		Active: true, RawAgent: "AirPlay2Caster/1.3", HasVolume: true, VolumePercent: 80,
+	})
+	adapter.UpdateAirPlayMetadata(airplay.Metadata{
 		Active: true, ClientIP: "192.0.2.13", RawAgent: "cliairplay/1", HasVolume: true, VolumePercent: 60,
 	})
-	if len(backend.calls) != 0 {
-		t.Fatalf("expected Android/HA AirPlay pvol to be ignored, got %+v", backend.calls)
+	if calls := backend.snapshotCalls(); len(calls) != 0 {
+		t.Fatalf("expected empty-agent/Android/HA AirPlay pvol to be ignored, got %+v", calls)
 	}
 
 	// Standard Apple sender applies volume asynchronously and deduplicates identical repeats.
