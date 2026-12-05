@@ -3,6 +3,7 @@ package main
 import (
 	"testing"
 
+	"speakerplatform/internal/airplay"
 	"speakerplatform/internal/control"
 )
 
@@ -67,5 +68,46 @@ func TestSetPlaybackPrioritySkipsRedundantWifiSourceSwitch(t *testing.T) {
 	}
 	if backend.source != "wifi" {
 		t.Fatalf("expected source to switch to wifi, got %q", backend.source)
+	}
+}
+
+func TestUpdateAirPlayMetadataAppliesAppleVolumeOnly(t *testing.T) {
+	backend := &spyHardwareAudioBackend{source: "wifi"}
+	engine, err := control.New(backend, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer engine.Close()
+
+	adapter := &daemonPolicyAdapter{engine: engine}
+	engine.SetSoftwarePolicyHook(adapter)
+
+	// Android app and HA senders must not trigger hardware volume changes via pvol.
+	adapter.UpdateAirPlayMetadata(airplay.Metadata{
+		Active: true, RawAgent: "AirPlay/550.10", HasVolume: true, VolumePercent: 60,
+	})
+	adapter.UpdateAirPlayMetadata(airplay.Metadata{
+		Active: true, ClientIP: "192.0.2.13", RawAgent: "cliairplay/1", HasVolume: true, VolumePercent: 60,
+	})
+	if len(backend.calls) != 0 {
+		t.Fatalf("expected Android/HA AirPlay pvol to be ignored, got %+v", backend.calls)
+	}
+
+	// Standard Apple sender applies volume and deduplicates identical repeats.
+	appleMeta := airplay.Metadata{
+		Active: true, RawAgent: "AirPlay/745.10", ClientName: "iPhone", HasVolume: true, VolumeDB: -15, VolumePercent: 50,
+	}
+	adapter.UpdateAirPlayMetadata(appleMeta)
+	adapter.UpdateAirPlayMetadata(appleMeta)
+	if len(backend.calls) != 1 || backend.calls[0].Volume == nil || *backend.calls[0].Volume != 50 || backend.calls[0].Muted == nil || *backend.calls[0].Muted {
+		t.Fatalf("expected one unmuted volume=50 update, got %+v", backend.calls)
+	}
+
+	// Mute pvol (-144 dB) mutes hardware output without overwriting stored volume level.
+	adapter.UpdateAirPlayMetadata(airplay.Metadata{
+		Active: true, RawAgent: "AirPlay/745.10", ClientName: "iPhone", HasVolume: true, VolumeDB: -144, VolumePercent: 0, Muted: true,
+	})
+	if len(backend.calls) != 2 || backend.calls[1].Muted == nil || !*backend.calls[1].Muted || backend.calls[1].Volume != nil {
+		t.Fatalf("expected second call to mute hardware output only, got %+v", backend.calls)
 	}
 }

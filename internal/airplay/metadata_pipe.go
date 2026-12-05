@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"encoding/base64"
 	"io"
+	"math"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -12,13 +14,17 @@ import (
 // Metadata represents live AirPlay playback and sender identity parsed from
 // shairport-sync's XML-like metadata pipe.
 type Metadata struct {
-	Active     bool
-	ClientName string
-	ClientIP   string
-	RawAgent   string
-	Title      string
-	Artist     string
-	Album      string
+	Active        bool
+	ClientName    string
+	ClientIP      string
+	RawAgent      string
+	Title         string
+	Artist        string
+	Album         string
+	HasVolume     bool
+	VolumeDB      float64
+	VolumePercent int
+	Muted         bool
 }
 
 // MetadataTracker incrementally consumes shairport-sync metadata items and
@@ -70,6 +76,13 @@ func (t *MetadataTracker) FeedItem(typHex, codeHex string, raw []byte) bool {
 				t.cur.ClientIP = text
 				t.cur.ClientName = friendlyClientName(t.cur.ClientName, t.cur.RawAgent, text)
 			}
+		case "70766f6c": // "pvol" AirPlay volume
+			if db, pct, muted, ok := ParseAirPlayVolume(text); ok {
+				t.cur.HasVolume = true
+				t.cur.VolumeDB = db
+				t.cur.VolumePercent = pct
+				t.cur.Muted = muted
+			}
 		}
 	case "636f7265": // "core"
 		switch code {
@@ -82,6 +95,37 @@ func (t *MetadataTracker) FeedItem(typHex, codeHex string, raw []byte) bool {
 		}
 	}
 	return t.cur != prev
+}
+
+// ParseAirPlayVolume parses a shairport-sync "pvol" payload
+// ("airplay_volume,volume,lowest_volume,highest_volume", where the first dB
+// value spans -30.00..0.00 or <= -144.00 for mute) into a 0..100 percentage.
+func ParseAirPlayVolume(raw string) (db float64, pct int, muted bool, ok bool) {
+	first, _, _ := strings.Cut(strings.TrimSpace(raw), ",")
+	first = strings.TrimSpace(first)
+	if first == "" {
+		return 0, 0, false, false
+	}
+	v, err := strconv.ParseFloat(first, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0, 0, false, false
+	}
+	if v <= -30.5 {
+		return v, 0, true, true
+	}
+	clamped := v
+	if clamped < -30.0 {
+		clamped = -30.0
+	} else if clamped > 0.0 {
+		clamped = 0.0
+	}
+	p := int(math.Round(((clamped + 30.0) / 30.0) * 100.0))
+	if p < 0 {
+		p = 0
+	} else if p > 100 {
+		p = 100
+	}
+	return v, p, p == 0, true
 }
 
 func cleanText(raw []byte) string {

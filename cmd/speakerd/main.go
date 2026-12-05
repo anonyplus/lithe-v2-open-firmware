@@ -957,9 +957,12 @@ type daemonPolicyAdapter struct {
 	btPeerAddr       string
 	btLocalAddr      string
 	systemActionBusy atomic.Bool
-	playbackMu       sync.RWMutex
-	airplayMeta      airplay.Metadata
-	priorityLevel    string
+	playbackMu        sync.RWMutex
+	airplayMeta       airplay.Metadata
+	airplayVolApplied bool
+	lastAirPlayVolPct int
+	lastAirPlayMuted  bool
+	priorityLevel     string
 	priorityOwner    string
 	priorityLabel    string
 	priorityExpires  time.Time
@@ -1872,10 +1875,48 @@ func (a *daemonPolicyAdapter) IsHighPriorityActive() bool {
 	return a.priorityLevel == "high" && (a.priorityExpires.IsZero() || time.Now().Before(a.priorityExpires))
 }
 
+func shouldApplyAirPlayVolume(meta airplay.Metadata) bool {
+	if !meta.Active || !meta.HasVolume {
+		return false
+	}
+	if meta.RawAgent == "AirPlay/550.10" || meta.RawAgent == "AirPlay/320.20" {
+		return false
+	}
+	lowAgent := strings.ToLower(meta.RawAgent)
+	if meta.ClientIP == "192.0.2.13" || strings.Contains(lowAgent, "cliairplay") || strings.Contains(lowAgent, "musicassistant") {
+		return false
+	}
+	return true
+}
+
 func (a *daemonPolicyAdapter) UpdateAirPlayMetadata(meta airplay.Metadata) {
+	var apply bool
 	a.playbackMu.Lock()
 	a.airplayMeta = meta
+	if !meta.Active {
+		a.airplayVolApplied = false
+	}
+	highPriority := a.priorityLevel == "high" && (a.priorityExpires.IsZero() || time.Now().Before(a.priorityExpires))
+	if !highPriority && shouldApplyAirPlayVolume(meta) && (!a.airplayVolApplied || a.lastAirPlayVolPct != meta.VolumePercent || a.lastAirPlayMuted != meta.Muted) {
+		a.airplayVolApplied = true
+		a.lastAirPlayVolPct = meta.VolumePercent
+		a.lastAirPlayMuted = meta.Muted
+		apply = true
+	}
 	a.playbackMu.Unlock()
+
+	if apply && a.engine != nil {
+		if meta.Muted {
+			muted := true
+			_, _ = a.engine.UpdateHardwareAudio(control.HardwareAudioUpdate{Muted: &muted})
+		} else {
+			vol := meta.VolumePercent
+			muted := false
+			_, _ = a.engine.UpdateHardwareAudio(control.HardwareAudioUpdate{Volume: &vol, Muted: &muted})
+		}
+		fmt.Printf("airplay pvol -> hw audio vol=%d muted=%v (db=%.2f client=%q)\n",
+			meta.VolumePercent, meta.Muted, meta.VolumeDB, meta.ClientName)
+	}
 	a.notifyHardwareAudioChanged()
 }
 
