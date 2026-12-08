@@ -1705,7 +1705,7 @@ func servePreemptSocket(ctx context.Context, a *daemonPolicyAdapter, btRespawnGe
 					wasActive := a.airplayActive.Swap(true)
 					needPreempt := !wasActive || (a.engine != nil && a.engine.HardwareAudioStatus().Source == "bluetooth")
 					if needPreempt {
-						fmt.Println("airplay sessioncontrol: preempt start -> suspending active bluetooth/cast")
+						fmt.Printf("%s airplay sessioncontrol: preempt start -> suspending active bluetooth/cast\n", time.Now().Format("2006/01/02 15:04:05"))
 					}
 					stopCastShell()
 					if btRespawnGen != nil {
@@ -1722,16 +1722,17 @@ func servePreemptSocket(ctx context.Context, a *daemonPolicyAdapter, btRespawnGe
 							if a.engine.HardwareAudioStatus().Source != "wifi" {
 								src := "wifi"
 								if _, err := a.engine.SetHardwareAudio(nil, nil, &src); err != nil {
-									fmt.Fprintf(os.Stderr, "airplay takeover hardware source switch warning: %v\n", err)
+									fmt.Fprintf(os.Stderr, "%s airplay takeover hardware source switch warning: %v\n", time.Now().Format("2006/01/02 15:04:05"), err)
 								}
 							}
 							if err := a.engine.WakeHardwareAudio(); err != nil {
-								fmt.Fprintf(os.Stderr, "airplay hardware wake warning: %v\n", err)
+								fmt.Fprintf(os.Stderr, "%s airplay hardware wake warning: %v\n", time.Now().Format("2006/01/02 15:04:05"), err)
 							}
 						}()
 					}
 					a.notifyHardwareAudioChanged()
 				case "stop":
+					fmt.Printf("%s airplay sessioncontrol: preempt stop\n", time.Now().Format("2006/01/02 15:04:05"))
 					wasActive := a.airplayActive.Swap(false)
 					a.onAirPlaySessionStop(wasActive)
 					startCastShell()
@@ -1935,7 +1936,7 @@ func shouldApplyAirPlayVolume(meta airplay.Metadata) bool {
 		return false
 	}
 	lowAgent := strings.ToLower(raw)
-	if meta.ClientIP == "192.0.2.13" ||
+	if meta.ClientIP == "192.168.0.13" ||
 		strings.Contains(lowAgent, "cliairplay") ||
 		strings.Contains(lowAgent, "musicassistant") ||
 		strings.Contains(lowAgent, "airplay2caster") {

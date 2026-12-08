@@ -437,7 +437,7 @@ func (b *UARTBridge) wakeAudioOutputLocked() error {
 		}
 	}
 	b.port.Drain()
-	fmt.Fprintf(os.Stderr, "uart wake audio output complete vol=%d muted=%t\n", plan.MCUVolume, ch.Muted)
+	fmt.Fprintf(os.Stderr, "%s uart wake audio output complete vol=%d muted=%t\n", time.Now().Format("2006/01/02 15:04:05"), plan.MCUVolume, ch.Muted)
 	return nil
 }
 
@@ -864,7 +864,7 @@ func (b *UARTBridge) monitorUnsolicitedEvents() {
 			if !ok {
 				continue
 			}
-			fmt.Fprintf(os.Stderr, "uart unsolicited mailbox=0x%04x len=%d payload=%x\n", mailbox, len(payload), payload)
+			fmt.Fprintf(os.Stderr, "%s uart unsolicited mailbox=0x%04x len=%d payload=%x\n", time.Now().Format("2006/01/02 15:04:05"), mailbox, len(payload), payload)
 			if time.Since(startedAt) < 10*time.Second || time.Since(lastButtonAt) < 15*time.Second {
 				continue
 			}
