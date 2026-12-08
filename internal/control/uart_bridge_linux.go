@@ -550,7 +550,7 @@ func (b *UARTBridge) UpdateHardwareAudio(req HardwareAudioUpdate) (HardwareAudio
 	prevGain := b.ch.GainPlan(nightMode)
 	nextCh, plan := b.ch.Apply(req, nightMode)
 	needMCUVol := req.Volume != nil || req.LeftVolume != nil || req.RightVolume != nil || req.ChannelsLinked != nil || unmuting
-	if !nextCh.Muted && needMCUVol && (plan.MCUVolume != prevGain.MCUVolume || req.Volume != nil || unmuting) {
+	if !nextCh.Muted && needMCUVol && (plan.MCUVolume != prevGain.MCUVolume || unmuting || sourceChanged) {
 		if err := b.writeMCUVolumeLocked(plan.MCUVolume); err != nil {
 			b.mu.Unlock()
 			return HardwareAudioState{}, err
@@ -567,7 +567,7 @@ func (b *UARTBridge) UpdateHardwareAudio(req HardwareAudioUpdate) (HardwareAudio
 	}
 	state := channelToHardwareState(b.ch)
 	state.BluetoothRadioReady = bluetoothRadioReady()
-	defer b.mu.Unlock()
+	b.mu.Unlock()
 	if nextCh.Muted {
 		if !prevMuted {
 			zeroPlan := plan
