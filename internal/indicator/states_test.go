@@ -65,7 +65,7 @@ func TestStatePlanColours(t *testing.T) {
 		{StateAdmin, 0, Levels{55, 0, 18}},
 		{StateAdmin, 1100 * time.Millisecond, Levels{55, 0, 18}},
 		{StateUpdating, 0, Levels{55, 0, 8}},
-		{StateUpdating, 300 * time.Millisecond, Levels{}},
+		{StateUpdating, 300 * time.Millisecond, Levels{55, 0, 8}},
 		{StateFault, 0, Levels{60, 0, 0}},
 		{StateFault, 250 * time.Millisecond, Levels{}},
 		{StateFault, 450 * time.Millisecond, Levels{60, 0, 0}},

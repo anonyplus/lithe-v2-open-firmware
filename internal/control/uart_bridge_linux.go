@@ -31,6 +31,10 @@ type UARTBridge struct {
 	loudnessOffsets      ToneOffsets
 	announcement         *ChannelAudioState
 	onAnnouncementVolume func(int)
+	lastWakeAt           time.Time
+	lastWakeSource       string
+	lastWakeVol          int
+	lastWakeMuted        bool
 	closed               atomic.Bool
 }
 
@@ -196,7 +200,13 @@ func OpenUARTBridge(path string) (*UARTBridge, error) {
 		ch:              ch,
 		loudnessOffsets: DefaultLoudnessOffsets(),
 	}
-	ub.applyEffectiveMCUVolume()
+	bootPlan := ch.GainPlan(initial["night_mode"] != 0)
+	if !ch.Muted && bootPlan.MCUVolume != ch.Volume {
+		ub.applyEffectiveMCUVolume()
+	}
+	ub.mu.Lock()
+	ub.recordWakeStateLocked(ch.Source, bootPlan.MCUVolume, ch.Muted)
+	ub.mu.Unlock()
 	ub.syncHardwareDSPProfile()
 	// Source setup and readbacks run after the initial Wi-Fi message.
 	// Refresh the connected state once the MCU has finished those steps.
@@ -408,7 +418,37 @@ func (b *UARTBridge) WakeAudioOutput() error {
 	return b.wakeAudioOutputLocked()
 }
 
+func (b *UARTBridge) recordWakeStateLocked(source string, mcuVol int, muted bool) {
+	b.lastWakeAt = time.Now()
+	b.lastWakeSource = source
+	b.lastWakeVol = mcuVol
+	b.lastWakeMuted = muted
+}
+
+// TotalUARTRXBytes returns the cumulative UART RX bytes observed across the
+// current Linux OS boot.
+func (b *UARTBridge) TotalUARTRXBytes() int64 {
+	b.mu.Lock()
+	port := b.port
+	b.mu.Unlock()
+	if port == nil {
+		return 0
+	}
+	return port.TotalRXBytes()
+}
+
 func (b *UARTBridge) wakeAudioOutputLocked() error {
+	ch := b.effectiveChannelsLocked()
+	plan := ch.GainPlan(b.initial["night_mode"] != 0)
+	if !b.lastWakeAt.IsZero() &&
+		time.Since(b.lastWakeAt) < 5*time.Minute &&
+		b.lastWakeSource == ch.Source &&
+		b.lastWakeVol == plan.MCUVolume &&
+		b.lastWakeMuted == ch.Muted {
+		fmt.Fprintf(os.Stderr, "%s uart wake audio output skipped (already awake vol=%d muted=%t total_rx=%d)\n",
+			time.Now().Format("2006/01/02 15:04:05"), plan.MCUVolume, ch.Muted, b.port.TotalRXBytes())
+		return nil
+	}
 	if err := b.writeMCUWakeLocked(); err != nil {
 		return err
 	}
@@ -424,8 +464,6 @@ func (b *UARTBridge) wakeAudioOutputLocked() error {
 		}
 		time.Sleep(40 * time.Millisecond)
 	}
-	ch := b.effectiveChannelsLocked()
-	plan := ch.GainPlan(b.initial["night_mode"] != 0)
 	// APP_SystemWakeUp unmutes the hardware during wake, so explicitly assert
 	// mute when muted, or refresh UNMUTE + MCU volume when unmuted.
 	if err := b.writeMCUMuteLocked(ch.Muted); err != nil {
@@ -437,7 +475,9 @@ func (b *UARTBridge) wakeAudioOutputLocked() error {
 		}
 	}
 	b.port.Drain()
-	fmt.Fprintf(os.Stderr, "%s uart wake audio output complete vol=%d muted=%t\n", time.Now().Format("2006/01/02 15:04:05"), plan.MCUVolume, ch.Muted)
+	b.recordWakeStateLocked(ch.Source, plan.MCUVolume, ch.Muted)
+	fmt.Fprintf(os.Stderr, "%s uart wake audio output complete vol=%d muted=%t total_rx=%d\n",
+		time.Now().Format("2006/01/02 15:04:05"), plan.MCUVolume, ch.Muted, b.port.TotalRXBytes())
 	return nil
 }
 
@@ -561,6 +601,7 @@ func (b *UARTBridge) UpdateHardwareAudio(req HardwareAudioUpdate) (HardwareAudio
 	b.ch = nextCh
 	if wroteUART {
 		b.port.Drain()
+		b.recordWakeStateLocked(b.ch.Source, plan.MCUVolume, b.ch.Muted)
 	}
 	if changed {
 		b.persistChannelAudioLocked()

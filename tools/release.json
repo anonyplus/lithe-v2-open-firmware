@@ -9,7 +9,7 @@
                    "sha256":  "1510d0035a239428c6a5572d09bc044acccc5fc2b207559441a09102abcc1e96"
                },
     "runtime":  {
-                    "speakerd":  "99a64156b9b0245ddd67963a73836fd8f0e2d27670a7066bde6caf4740c90c5f",
+                    "speakerd":  "82137de416a1e44c8091d2caa5c8172501a6d5a0578eb32fc8078aa3ee585540",
                     "bin/bt-hci-proxy":  "6b5d334d3221ace1932aacb511ad895243625198bd2fa36e68a1ca7fd2a0ecf1",
                     "bin/lithe-watchdog":  "25f6598655dcfb283423118e480d53af930985b042d352941c2a3ac8478d20b2"
                 },

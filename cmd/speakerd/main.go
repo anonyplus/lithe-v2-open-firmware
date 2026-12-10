@@ -589,6 +589,51 @@ func main() {
 		}()
 	}
 
+	if rxCounter, ok := backend.(interface{ TotalUARTRXBytes() int64 }); ok {
+		go func() {
+			const uartRXRebootThreshold int64 = 2400
+			const uartRXIdleDuration = 2 * time.Minute
+			ticker := time.NewTicker(60 * time.Second)
+			defer ticker.Stop()
+			var idleSince time.Time
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					rx := rxCounter.TotalUARTRXBytes()
+					if rx < uartRXRebootThreshold {
+						idleSince = time.Time{}
+						continue
+					}
+					st, _ := currentIndicatorState(engine, policyPtr.Load(), &activeAnnouncementField)
+					_, otaErr := os.Stat("/system/chrome/rw/ota_pending")
+					_, pttErr := os.Stat("/tmp/ptt_active")
+					isIdle := st == indicator.StateIdle && !sshSessionActive() && otaErr != nil && pttErr != nil
+					if !isIdle {
+						idleSince = time.Time{}
+						continue
+					}
+					if idleSince.IsZero() {
+						idleSince = time.Now()
+						fmt.Fprintf(os.Stderr, "%s uart rx=%d >= %d; waiting for continuous idle before preventive reboot\n",
+							time.Now().Format("2006/01/02 15:04:05"), rx, uartRXRebootThreshold)
+						continue
+					}
+					if time.Since(idleSince) >= uartRXIdleDuration {
+						fmt.Fprintf(os.Stderr, "%s uart rx budget reached (%d bytes) while idle; performing preventive clean reboot\n",
+							time.Now().Format("2006/01/02 15:04:05"), rx)
+						_ = exec.Command("/bin/busybox", "sync").Run()
+						if err := exec.Command("/system/bin/reboot").Run(); err != nil {
+							_ = exec.Command("/bin/busybox", "reboot", "-f").Run()
+						}
+						return
+					}
+				}
+			}
+		}()
+	}
+
 	if *legacyListen != "" {
 		legacySrv, err := legacyserver.NewServer(engine, *legacyListen)
 		if err != nil {

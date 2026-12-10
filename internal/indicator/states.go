@@ -57,7 +57,7 @@ func Palette() map[State]StateColour {
 		StateAux:            {Green: 35, On: time.Second, Label: "steady green"},
 		StateAnnouncement:   {Red: 55, Green: 42, On: time.Second, Label: "steady yellow"},
 		StateAdmin:          {Red: 55, Blue: 18, On: time.Second, Label: "steady magenta admin mode"},
-		StateUpdating:       {Red: 55, Blue: 8, On: 250 * time.Millisecond, Off: 250 * time.Millisecond, Label: "fast purple blink"},
+		StateUpdating:       {Red: 55, Blue: 8, On: time.Second, Label: "steady purple updating"},
 		StateFault:          {Red: 60, On: 200 * time.Millisecond, Off: time.Second, DoubleFlash: true, Label: "red double-flash"},
 	}
 }

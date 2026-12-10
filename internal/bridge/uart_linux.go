@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -27,17 +29,24 @@ const (
 	// before Marvell's 3.8.13-mrvl kernel hits its 4096-byte console UART RX
 	// freeze bug.
 	uartRXReopenThreshold = 2048
+
+	// uartRXCounterPath persists cumulative UART RX bytes in tmpfs so the
+	// preventive idle reboot budget survives speakerd restarts and OTAs while
+	// resetting automatically to 0 on Linux kernel reboot.
+	uartRXCounterPath = "/tmp/uart_rx_bytes"
 )
 
 // UARTPort is a sole-owner non-blocking Linux serial port wrapper configured
 // for 115200 8N1 raw I/O against the V2 MCU (/dev/ttyS0).
 type UARTPort struct {
-	mu      sync.Mutex
-	path    string
-	file    *os.File
-	fd      int
-	rxBytes atomic.Int64
-	closed  atomic.Bool
+	mu              sync.Mutex
+	path            string
+	file            *os.File
+	fd              int
+	rxBytes         atomic.Int64
+	totalRXBytes    atomic.Int64
+	lastPersistedRX atomic.Int64
+	closed          atomic.Bool
 }
 
 func openRawUARTFile(path string) (*os.File, int, error) {
@@ -91,7 +100,39 @@ func OpenUART(path string) (*UARTPort, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &UARTPort{path: path, file: f, fd: fd}, nil
+	port := &UARTPort{path: path, file: f, fd: fd}
+	if raw, err := os.ReadFile(uartRXCounterPath); err == nil {
+		if prev, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64); err == nil && prev > 0 {
+			port.totalRXBytes.Store(prev)
+			port.lastPersistedRX.Store(prev)
+		}
+	}
+	return port, nil
+}
+
+func persistTotalRX(total int64) {
+	_ = os.WriteFile(uartRXCounterPath, []byte(strconv.FormatInt(total, 10)), 0644)
+}
+
+func (p *UARTPort) recordRX(n int) {
+	if p == nil || n <= 0 {
+		return
+	}
+	p.rxBytes.Add(int64(n))
+	total := p.totalRXBytes.Add(int64(n))
+	last := p.lastPersistedRX.Load()
+	if total-last >= 64 && p.lastPersistedRX.CompareAndSwap(last, total) {
+		persistTotalRX(total)
+	}
+}
+
+// TotalRXBytes returns the cumulative UART RX byte count observed since the last
+// OS boot across speakerd restarts via tmpfs persistence.
+func (p *UARTPort) TotalRXBytes() int64 {
+	if p == nil {
+		return 0
+	}
+	return p.totalRXBytes.Load()
 }
 
 // reopenIfNeeded transparently recycles the serial fd before cumulative RX
@@ -129,7 +170,7 @@ func (p *UARTPort) Drain() {
 	for range 32 {
 		n, err := syscall.Read(p.fd, buf[:])
 		if n > 0 {
-			p.rxBytes.Add(int64(n))
+			p.recordRX(n)
 		}
 		if n <= 0 || err != nil {
 			break
@@ -149,7 +190,7 @@ func (p *UARTPort) ReadAvailable() []byte {
 	for len(out) < 512 {
 		n, err := syscall.Read(p.fd, buf[:])
 		if n > 0 {
-			p.rxBytes.Add(int64(n))
+			p.recordRX(n)
 			out = append(out, buf[:n]...)
 			continue
 		}
@@ -176,7 +217,7 @@ func (p *UARTPort) waitAndDrainSetterReply(timeout time.Duration) {
 	for time.Now().Before(deadline) {
 		n, err := syscall.Read(p.fd, buf[:])
 		if n > 0 {
-			p.rxBytes.Add(int64(n))
+			p.recordRX(n)
 			drained = append(drained, buf[:n]...)
 			lastRx = time.Now()
 			fmt.Fprintf(os.Stderr, "uart setter-ack drain (%d): %x\n", n, buf[:n])
@@ -235,6 +276,7 @@ func (p *UARTPort) Close() error {
 	if p == nil || !p.closed.CompareAndSwap(false, true) {
 		return nil
 	}
+	persistTotalRX(p.totalRXBytes.Load())
 	_ = syscall.Flock(p.fd, syscall.LOCK_UN)
 	return p.file.Close()
 }
@@ -273,7 +315,7 @@ func (s *uartExchangeStream) Read(p []byte) (int, error) {
 		}
 		n, err := syscall.Read(s.port.fd, p)
 		if n > 0 {
-			s.port.rxBytes.Add(int64(n))
+			s.port.recordRX(n)
 			fmt.Fprintf(os.Stderr, "uart rx (%d): %x\n", n, p[:n])
 			return n, nil
 		}
