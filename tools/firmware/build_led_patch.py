@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline LED PWM override patcher for the N32G455REL7 (LWF1V2 VM1_1) MCU dump.
 
-Reads the verified 512 KiB SWD readback of Living Room 01 (.55), checks the
+Reads the verified 512 KiB SWD readback of Hasan & Bara (.55), checks the
 exact SHA-256 and hook bytes, injects a small Thumb-2 code cave at 0x08016000
 into erased flash, patches the two 4-byte hooks at 0x0800B836 (LED tick) and
 0x08010272 (Mailbox 0x70 binary handler), verifies every instruction with
@@ -17,8 +17,10 @@ import struct
 import sys
 from pathlib import Path
 
-DEFAULT_INPUT = "stock-mcu-512k.bin"
-DEFAULT_OUT_DIR = "out/mcu-led-patch"
+DEFAULT_INPUT = (
+    r"C:\Users\Baraa\Lythe-Backup\mcu-swd-20261117T165748467174Z\flash-pass-1.bin"
+)
+DEFAULT_OUT_DIR = r"C:\Users\Baraa\Lythe-Backup\mcu-led-patch"
 EXPECTED_SHA256 = "1f5ffcf6740955e5a2adf2050cf74f1645a4d049e13d878f37228ff404c74ea5"
 FLASH_BASE = 0x08000000
 FLASH_SIZE = 524288
@@ -40,18 +42,20 @@ ADDR_TICK_ELAPSED = 0x0800AB54     # (start_ms) -> uint32_t elapsed_ms
 ADDR_IS_FAULT_OR_RESET = 0x08008540
 ADDR_IS_BOOT_OR_NO_LIBRE = 0x080091F8
 ADDR_SEND_MAILBOX = 0x0800CD7C     # (kind=2, mailbox=0x70, buf, len)
+ORIG_SEND_MAILBOX_BYTES = bytes.fromhex("2de9f043")  # push.w {r4-r8, sb, lr}
 ADDR_NVIC_SYSTEM_RESET = 0x0800E2C8
 ADDR_TX_REPLY_BUF = 0x20000F8D
 USART2_BASE = 0x40004400           # Libre UART2 peripheral (STS=+0x00, DAT=+0x04)
 
 # Code cave layout (erased 0xFF region after 0x08015FFF)
 CAVE_BASE = 0x08016000
-CAVE_RESERVE_END = 0x08016400
+CAVE_RESERVE_END = 0x08016800
 ADDR_CAVE_LED_TICK = 0x08016000
 ADDR_CAVE_UART_CMD = 0x08016100
+ADDR_CAVE_SEND_MAILBOX = 0x08016400
 
 # Unused SRAM block above app initial SP (0x200033E8), within 144 KiB SRAM.
-# Layout (16 bytes):
+# Layout (20 bytes):
 #   +0x00: uint32 magic (0x4C454431 = "LED1")
 #   +0x04: uint8  active (0 or 1)
 #   +0x05: uint8  r (0..100)
@@ -60,6 +64,7 @@ ADDR_CAVE_UART_CMD = 0x08016100
 #   +0x08: uint16 seq
 #   +0x0A: uint16 lease_ms
 #   +0x0C: uint32 start_tick
+#   +0x10: uint8  quiet_tx (0 = normal, 1 = suppress non-essential UART2 TX)
 LED_STATE_SRAM = 0x20003800
 LED_MAGIC = 0x4C454431
 
@@ -69,6 +74,7 @@ SUB_SET = 0x02
 SUB_RELEASE = 0x03
 SUB_READ = 0x04
 SUB_SOFT_RESET = 0x05
+SUB_SET_QUIET_TX = 0x06
 PROTOCOL_VERSION = 0x01
 MIN_LEASE_MS = 250
 MAX_LEASE_MS = 10000
@@ -215,6 +221,9 @@ class ThumbAssembler:
 
     def nop(self) -> None:
         self.emit16(0xBF00)
+
+    def bx_lr(self) -> None:
+        self.emit16(0x4770)
 
     def finalize(self) -> bytes:
         # Align to 4 bytes before appending deduplicated literal pool
@@ -449,6 +458,7 @@ def assemble_uart_cmd_hook() -> bytes:
     a.str_imm(2, 5, 4)                   # active, r, g, b = 0
     a.str_imm(2, 5, 8)                   # seq, lease_ms = 0
     a.str_imm(2, 5, 12)                  # start_tick = 0
+    a.str_imm(2, 5, 16)                  # quiet_tx = 0
 
     a.label("sram_ready")
     a.cmp_imm(6, 5)
@@ -473,8 +483,12 @@ def assemble_uart_cmd_hook() -> bytes:
     a.b("sub_read")
     a.label("chk_reset")
     a.cmp_imm(0, SUB_SOFT_RESET)
-    a.b_cond(NE, "chk_none")
+    a.b_cond(NE, "chk_quiet_tx")
     a.b("sub_soft_reset")
+    a.label("chk_quiet_tx")
+    a.cmp_imm(0, SUB_SET_QUIET_TX)
+    a.b_cond(NE, "chk_none")
+    a.b("sub_set_quiet_tx")
     a.label("chk_none")
     a.b("done")
 
@@ -720,13 +734,104 @@ def assemble_uart_cmd_hook() -> bytes:
     a.cmp_imm(0, 0x31)
     a.b_cond(NE, "done")
     a.bl_abs(ADDR_NVIC_SYSTEM_RESET)
+    a.b("done")
+
+    # --- SUB_SET_QUIET_TX (0x06) ---
+    # Req (6B): [0..4]=00 04 00 30 06, [5]=0|1
+    # Reply (6B): 00 04 00 30 06 <quiet_tx>
+    a.label("sub_set_quiet_tx")
+    a.cmp_imm(6, 6)
+    a.b_cond(LO, "done")
+    a.ldrb_imm(0, 4, 5)
+    a.cmp_imm(0, 1)
+    a.b_cond(HI, "done")
+    a.strb_imm(0, 5, 16)                 # quiet_tx = 0 or 1
+    a.ldr_lit(3, ADDR_TX_REPLY_BUF)
+    a.movs_imm(1, 0)
+    a.strb_imm(1, 3, 0)
+    a.strb_imm(1, 3, 2)
+    a.movs_imm(1, 4)
+    a.strb_imm(1, 3, 1)
+    a.movs_imm(1, PROTOCOL_CMD_ID)
+    a.strb_imm(1, 3, 3)
+    a.movs_imm(1, SUB_SET_QUIET_TX)
+    a.strb_imm(1, 3, 4)
+    a.strb_imm(0, 3, 5)
+    a.mov_reg(2, 3)
+    a.movs_imm(3, 6)
+    a.b("send_reply")
 
     a.label("done")
     a.pop([4, 5, 6, 7], pc=True)
 
     code = a.finalize()
-    if ADDR_CAVE_UART_CMD + len(code) > CAVE_RESERVE_END:
+    if ADDR_CAVE_UART_CMD + len(code) > ADDR_CAVE_SEND_MAILBOX:
         raise RuntimeError(f"UART hook ({len(code)}B) exceeds reserved cave")
+    return code
+
+
+def assemble_send_mailbox_hook() -> bytes:
+    """Build SEND_MAILBOX filter hook placed at ADDR_CAVE_SEND_MAILBOX (0x08016400).
+
+    Entered via B.W from 0x0800CD7C with r0=kind, r1=mailbox, r2=buf, r3=len.
+    When SRAM quiet_tx (+0x10) == 1 (and magic == LED_MAGIC), suppresses all
+    UART2 TX frames except physical buttons (0x008D, 0x0096), non-SUB_SET
+    0x0030 control replies, and 6-byte binary settings readbacks (00 04 ...).
+    """
+    a = ThumbAssembler(ADDR_CAVE_SEND_MAILBOX)
+    a.push([4, 5])
+    a.ldr_lit(4, LED_STATE_SRAM)
+    a.ldr_imm(5, 4, 0)
+    a.ldr_lit(4, LED_MAGIC)
+    a.cmp_reg(5, 4)
+    a.b_cond(NE, "allow")
+    a.ldr_lit(4, LED_STATE_SRAM)
+    a.ldrb_imm(5, 4, 16)
+    a.cmp_imm(5, 0)
+    a.b_cond(EQ, "allow")
+
+    # quiet_tx == 1: whitelist physical buttons & essential 0x0070 replies
+    a.cmp_imm(1, 0x8D)                   # 3s reboot button
+    a.b_cond(EQ, "allow")
+    a.cmp_imm(1, 0x96)                   # 10s factory reset button
+    a.b_cond(EQ, "allow")
+    a.cmp_imm(1, 0x70)                   # Mailbox 0x0070 only
+    a.b_cond(NE, "suppress")
+
+    a.cmp_imm(2, 0)                      # non-null payload pointer
+    a.b_cond(EQ, "suppress")
+    a.cmp_imm(3, 5)
+    a.b_cond(LO, "suppress")
+    a.ldrb_imm(5, 2, 3)                  # buf[3]
+    a.cmp_imm(5, PROTOCOL_CMD_ID)
+    a.b_cond(NE, "chk_settings")
+    a.ldrb_imm(5, 2, 4)                  # buf[4] = subcommand
+    a.cmp_imm(5, SUB_SET)                # suppress SUB_SET (0x02) ACKs
+    a.b_cond(EQ, "suppress")
+    a.b("allow")
+
+    a.label("chk_settings")
+    a.cmp_imm(3, 6)
+    a.b_cond(NE, "suppress")
+    a.ldrb_imm(5, 2, 0)
+    a.cmp_imm(5, 0)
+    a.b_cond(NE, "suppress")
+    a.ldrb_imm(5, 2, 1)
+    a.cmp_imm(5, 4)
+    a.b_cond(EQ, "allow")
+
+    a.label("suppress")
+    a.pop([4, 5])
+    a.bx_lr()
+
+    a.label("allow")
+    a.pop([4, 5])
+    a.emit32(0xE92D, 0x43F0)             # displaced push.w {r4-r8, sb, lr}
+    a.b_w_abs(ADDR_SEND_MAILBOX + 4)     # resume 0x0800CD80
+
+    code = a.finalize()
+    if ADDR_CAVE_SEND_MAILBOX + len(code) > CAVE_RESERVE_END:
+        raise RuntimeError(f"SEND_MAILBOX hook ({len(code)}B) exceeds reserved cave")
     return code
 
 
@@ -749,14 +854,20 @@ def apply_patch(image: bytes) -> tuple[bytes, dict]:
         raise ValueError(
             f"unexpected bytes at 0x{ADDR_UART_HOOK_SITE:08x}: {out[uart_off:uart_off+4].hex()}"
         )
+    send_off = ADDR_SEND_MAILBOX - FLASH_BASE
+    if bytes(out[send_off : send_off + 4]) != ORIG_SEND_MAILBOX_BYTES:
+        raise ValueError(
+            f"unexpected bytes at 0x{ADDR_SEND_MAILBOX:08x}: {out[send_off:send_off+4].hex()}"
+        )
 
     cave_off = CAVE_BASE - FLASH_BASE
     cave_end_off = CAVE_RESERVE_END - FLASH_BASE
     if any(b != 0xFF for b in out[cave_off:cave_end_off]):
-        raise ValueError("code cave region 0x08016000..0x080163FF is not erased 0xFF")
+        raise ValueError("code cave region 0x08016000..0x080167FF is not erased 0xFF")
 
     led_code = assemble_led_tick_hook()
     uart_code = assemble_uart_cmd_hook()
+    send_code = assemble_send_mailbox_hook()
 
     hw1, hw2 = encode_b_w(ADDR_LED_TICK_HOOK_SITE, ADDR_CAVE_LED_TICK)
     struct.pack_into("<HH", out, tick_off, hw1, hw2)
@@ -764,10 +875,15 @@ def apply_patch(image: bytes) -> tuple[bytes, dict]:
     hw1, hw2 = encode_bl(ADDR_UART_HOOK_SITE, ADDR_CAVE_UART_CMD)
     struct.pack_into("<HH", out, uart_off, hw1, hw2)
 
+    hw1, hw2 = encode_b_w(ADDR_SEND_MAILBOX, ADDR_CAVE_SEND_MAILBOX)
+    struct.pack_into("<HH", out, send_off, hw1, hw2)
+
     led_cave_off = ADDR_CAVE_LED_TICK - FLASH_BASE
     uart_cave_off = ADDR_CAVE_UART_CMD - FLASH_BASE
+    send_cave_off = ADDR_CAVE_SEND_MAILBOX - FLASH_BASE
     out[led_cave_off : led_cave_off + len(led_code)] = led_code
     out[uart_cave_off : uart_cave_off + len(uart_code)] = uart_code
+    out[send_cave_off : send_cave_off + len(send_code)] = send_code
 
     # Sanity-check bootloader + settings page remain untouched
     if bytes(out[:0x8000]) != image[:0x8000]:
@@ -789,6 +905,10 @@ def apply_patch(image: bytes) -> tuple[bytes, dict]:
             f"0x{ins.address:08x}: {ins.mnemonic} {ins.op_str}".strip()
             for ins in md.disasm(out[uart_off : uart_off + 4], ADDR_UART_HOOK_SITE)
         ]
+        disasm["send_hook_site"] = [
+            f"0x{ins.address:08x}: {ins.mnemonic} {ins.op_str}".strip()
+            for ins in md.disasm(out[send_off : send_off + 4], ADDR_SEND_MAILBOX)
+        ]
         disasm["cave_led_tick"] = [
             f"0x{ins.address:08x}: {ins.mnemonic} {ins.op_str}".strip()
             for ins in md.disasm(led_code, ADDR_CAVE_LED_TICK)
@@ -796,6 +916,10 @@ def apply_patch(image: bytes) -> tuple[bytes, dict]:
         disasm["cave_uart_cmd"] = [
             f"0x{ins.address:08x}: {ins.mnemonic} {ins.op_str}".strip()
             for ins in md.disasm(uart_code, ADDR_CAVE_UART_CMD)
+        ]
+        disasm["cave_send_mailbox"] = [
+            f"0x{ins.address:08x}: {ins.mnemonic} {ins.op_str}".strip()
+            for ins in md.disasm(send_code, ADDR_CAVE_SEND_MAILBOX)
         ]
     except ImportError:
         disasm["warning"] = "capstone unavailable"
@@ -819,10 +943,17 @@ def apply_patch(image: bytes) -> tuple[bytes, dict]:
                 "orig": ORIG_UART_CALL_BYTES.hex(),
                 "patched": out[uart_off : uart_off + 4].hex(),
             },
+            "send_mailbox": {
+                "site": f"0x{ADDR_SEND_MAILBOX:08x}",
+                "target": f"0x{ADDR_CAVE_SEND_MAILBOX:08x}",
+                "orig": ORIG_SEND_MAILBOX_BYTES.hex(),
+                "patched": out[send_off : send_off + 4].hex(),
+            },
         },
         "cave_sizes": {
             "led_tick_bytes": len(led_code),
             "uart_cmd_bytes": len(uart_code),
+            "send_mailbox_bytes": len(send_code),
         },
         "sram_state_addr": f"0x{LED_STATE_SRAM:08x}",
         "disassembly": disasm,
@@ -843,8 +974,8 @@ def main() -> int:
     image = src.read_bytes()
     patched, receipt = apply_patch(image)
 
-    full_path = out_dir / "lithe-v2-led-override-full-512k.bin"
-    app_path = out_dir / "lithe-v2-led-override-app-0x08008000.bin"
+    full_path = out_dir / "hasan-bara-led-override-full-512k.bin"
+    app_path = out_dir / "hasan-bara-led-override-app-0x08008000.bin"
     receipt_path = out_dir / "patch-receipt.json"
 
     full_path.write_bytes(patched)

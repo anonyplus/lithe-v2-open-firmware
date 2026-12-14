@@ -571,6 +571,9 @@ func main() {
 				return
 			}
 			fmt.Fprintln(os.Stderr, "mcu led override actuator active")
+			if qt, ok := ledActuator.(interface{ EnableQuietTX(context.Context) bool }); ok {
+				qt.EnableQuietTX(ctx)
+			}
 			ticker := time.NewTicker(250 * time.Millisecond)
 			defer ticker.Stop()
 			syncState := func() {
@@ -591,7 +594,13 @@ func main() {
 
 	if rxCounter, ok := backend.(interface{ TotalUARTRXBytes() int64 }); ok {
 		go func() {
-			const uartRXRebootThreshold int64 = 2400
+			// Preventive idle reboot safety net well below the ~5,330-byte 3.8.13-mrvl
+			// ttyS0 RX lockup wall:
+			// - Overnight quiet window (03:00-04:00 UTC): reboot cleanly once rx >= 2800
+			//   (e.g. after ~60+ manual EQ changes).
+			// - Emergency ceiling (any hour): reboot once rx >= 3800 while idle.
+			const uartRXQuietThreshold int64 = 2800
+			const uartRXHardThreshold int64 = 3800
 			const uartRXIdleDuration = 2 * time.Minute
 			ticker := time.NewTicker(60 * time.Second)
 			defer ticker.Stop()
@@ -602,7 +611,12 @@ func main() {
 					return
 				case <-ticker.C:
 					rx := rxCounter.TotalUARTRXBytes()
-					if rx < uartRXRebootThreshold {
+					inQuietWindow := time.Now().UTC().Hour() == 3
+					threshold := uartRXHardThreshold
+					if inQuietWindow {
+						threshold = uartRXQuietThreshold
+					}
+					if rx < threshold {
 						idleSince = time.Time{}
 						continue
 					}
@@ -616,13 +630,13 @@ func main() {
 					}
 					if idleSince.IsZero() {
 						idleSince = time.Now()
-						fmt.Fprintf(os.Stderr, "%s uart rx=%d >= %d; waiting for continuous idle before preventive reboot\n",
-							time.Now().Format("2006/01/02 15:04:05"), rx, uartRXRebootThreshold)
+						fmt.Fprintf(os.Stderr, "%s uart rx=%d >= %d (quiet_window=%t); waiting for continuous idle before preventive reboot\n",
+							time.Now().Format("2006/01/02 15:04:05"), rx, threshold, inQuietWindow)
 						continue
 					}
 					if time.Since(idleSince) >= uartRXIdleDuration {
-						fmt.Fprintf(os.Stderr, "%s uart rx budget reached (%d bytes) while idle; performing preventive clean reboot\n",
-							time.Now().Format("2006/01/02 15:04:05"), rx)
+						fmt.Fprintf(os.Stderr, "%s uart rx budget reached (%d bytes, quiet_window=%t) while idle; performing preventive clean reboot\n",
+							time.Now().Format("2006/01/02 15:04:05"), rx, inQuietWindow)
 						_ = exec.Command("/bin/busybox", "sync").Run()
 						if err := exec.Command("/system/bin/reboot").Run(); err != nil {
 							_ = exec.Command("/bin/busybox", "reboot", "-f").Run()

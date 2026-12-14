@@ -133,13 +133,17 @@ class MiniThumbCPU:
         if target == patcher.ADDR_IS_BOOT_OR_NO_LIBRE:
             self.regs[0] = 1 if self.boot_active else 0
             return True
-        if target == patcher.ADDR_SEND_MAILBOX:
+        if target == patcher.ADDR_SEND_MAILBOX + 4:
             kind = self.regs[0]
             mbox = self.regs[1]
             buf_addr = self.regs[2]
             total = self.regs[3]
             payload = bytes(self.read8(buf_addr + i) for i in range(total))
             self.tx_frames.append((kind, mbox, payload))
+            # Unwind displaced push.w {r4, r5, r6, r7, r8, sb, lr}
+            for r in (4, 5, 6, 7, 8, 9, 14):
+                self.regs[r] = self.read32(self.regs[13])
+                self.regs[13] += 4
             return True
         if target == patcher.ADDR_STOCK_LED_UPDATE:
             assert self.regs[0] == patcher.ADDR_STOCK_LED_STRUCT
@@ -195,9 +199,21 @@ class MiniThumbCPU:
                 pc = target
                 continue
 
+            # 32-bit Thumb-2 push.w {r4-r8, sb, lr} (0xE92D 0x43F0)
+            if hw1 == 0xE92D:
+                hw2 = self.read16(pc + 2)
+                for r in range(15, -1, -1):
+                    if hw2 & (1 << r):
+                        self.regs[13] -= 4
+                        self.write32(self.regs[13], self.regs[r])
+                pc += 4
+                continue
+
             # 16-bit Thumb instructions
             if hw1 == 0xBF00:  # nop
                 pc += 2
+            elif hw1 == 0x4770:  # bx lr
+                pc = self.regs[14] & ~1
             elif (hw1 & 0xFE00) == 0xB400:  # push
                 for r in range(8, -1, -1):
                     idx = 14 if r == 8 else r
@@ -459,6 +475,53 @@ class TestLEDOverridePatch(unittest.TestCase):
         self.assertEqual(cpu.reset_calls, 0)
         self._send_uart_cmd(cpu, bytes([0x00, 0x07, 0x00, 0x30, 0x05, 0x52, 0x53, 0x54, 0x31]))
         self.assertEqual(cpu.reset_calls, 1)
+
+    def test_quiet_tx_mailbox_filter(self) -> None:
+        cpu = MiniThumbCPU(self.patched)
+
+        def call_send(kind: int, mbox: int, payload: bytes) -> bool:
+            buf_addr = 0x20004200
+            for i, b in enumerate(payload):
+                cpu.write8(buf_addr + i, b)
+            cpu.tx_frames.clear()
+            cpu.regs[2] = buf_addr
+            cpu.regs[3] = len(payload)
+            cpu.run(patcher.ADDR_SEND_MAILBOX, r0=kind, r1=mbox)
+            return len(cpu.tx_frames) == 1
+
+        # 1. Before enabling quiet_tx (uninitialized SRAM): everything passes through
+        self.assertTrue(call_send(2, 0x00D1, b"EXTPAIR"))
+        self.assertTrue(call_send(2, 0x0070, b'{"type":"set_mute","value":"0"}'))
+
+        # 2. Enable quiet_tx = 1 via SUB_SET_QUIET_TX (0x06); ACK reply is whitelisted
+        ack = self._send_uart_cmd(cpu, bytes([0x00, 0x04, 0x00, 0x30, 0x06, 0x01]))
+        self.assertEqual(ack, bytes([0x00, 0x04, 0x00, 0x30, 0x06, 0x01]))
+        self.assertEqual(cpu.read8(patcher.LED_STATE_SRAM + 16), 1)
+
+        # 3. Routine / noisy frames are SUPPRESSED (0 UART bytes sent)
+        self.assertFalse(call_send(2, 0x00D1, b"EXTPAIR"))
+        self.assertFalse(call_send(2, 0x00E0, b"13"))
+        self.assertFalse(call_send(2, 0x003F, b"UNMUTE"))
+        self.assertFalse(call_send(2, 0x0040, b"45"))
+        self.assertFalse(call_send(2, 0x0070, b'{"type":"set_mute","value":"0"}'))
+        self.assertFalse(call_send(2, 0x0070, b'{"type":"set_volume_discreet","value":"45"}'))
+
+        # LED SUB_SET (0x02) still updates PWM cleanly, but its ACK reply is suppressed!
+        led_set = bytes([0x00, 0x0B, 0x00, 0x30, 0x02, 1, 0x00, 0x0A, 0xFF, 0xFF, 55, 50, 5])
+        self.assertIsNone(self._send_uart_cmd(cpu, led_set))
+        self.assertEqual(cpu.pwm_channels, [55, 50, 5])
+
+        # 4. Whitelisted frames STILL transmit normally
+        self.assertTrue(call_send(2, 0x008D, b""))                             # 3s reboot button
+        self.assertTrue(call_send(2, 0x0096, b""))                             # 10s factory reset
+        self.assertTrue(call_send(2, 0x0070, bytes([0, 4, 0, 9, 1, 2])))       # treble EQ readback
+        self.assertIsNotNone(self._send_uart_cmd(cpu, bytes([0x00, 0x03, 0x00, 0x30, 0x01])))  # CAPABILITY
+        self.assertIsNotNone(self._send_uart_cmd(cpu, bytes([0x00, 0x03, 0x00, 0x30, 0x04])))  # READ
+
+        # 5. Disable quiet_tx = 0 restores normal TX
+        ack0 = self._send_uart_cmd(cpu, bytes([0x00, 0x04, 0x00, 0x30, 0x06, 0x00]))
+        self.assertEqual(ack0, bytes([0x00, 0x04, 0x00, 0x30, 0x06, 0x00]))
+        self.assertTrue(call_send(2, 0x00D1, b"EXTPAIR"))
 
     def test_cli_out_dir_smoke(self) -> None:
         with tempfile.TemporaryDirectory() as td:
