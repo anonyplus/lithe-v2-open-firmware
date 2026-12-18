@@ -2,3 +2,4 @@
 scripts/stage1_ram_test.sh text eol=lf
 scripts/ram_stock_snapshot.sh text eol=lf
 build/armv7-runtime/*.sh text eol=lf
+tools/test-first-setup.sh text eol=lf

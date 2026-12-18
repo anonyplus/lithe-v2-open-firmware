@@ -98,6 +98,11 @@ See [`docs/KNOWN-ISSUES-AND-FIXES.md`](docs/KNOWN-ISSUES-AND-FIXES.md) for the f
 
 ## Default Codes, Pairing, Admin Mode & Onboarding Reference
 
+> [!IMPORTANT]
+> On an unconfigured unit, the open setup window can return on each boot until a home network is saved. Nearby devices can join. Set up in a trusted area, verify the room, set an admin password and change the default management PIN promptly. Configured units use protected fallback even if the home network is down. Earlier firmware may require its setup key immediately.
+
+The network manager is source code for the speaker runtime. Updating the Android app or Home Assistant alone leaves the installed speaker runtime unchanged. Run `sh tools/test-first-setup.sh` for isolated configuration checks. The test does not start a network interface.
+
 Everything operators need to know before connecting to a freshly flashed speaker:
 
 | Setting / Credential | Default / Format | Where It Lives / How It Works |
@@ -105,7 +110,7 @@ Everything operators need to know before connecting to a freshly flashed speaker
 | **Default Management PIN** | **`12345678`** | Defined as `DefaultManagementPIN` in [`internal/pairing/local_pin.go`](internal/pairing/local_pin.go) and stored at `/system/chrome/rw/speakerd-pairing.json.pin` on first boot or after a Factory Reset. Used for first-time TLS 1.3 HMAC-SHA256 pairing (`speakerctl pair`, Android app, or Home Assistant). **Change this PIN** once you set an Admin Password! |
 | **Admin Password (Admin Mode)** | **None configured by default** (`6–64` ASCII chars once set) | Stored as PBKDF2-HMAC-SHA256 (`100,000` iterations) in `/system/chrome/rw/admin-auth.json`. Set it via Android (**Controls -> Admin Mode & SSH**), Home Assistant services, or `speakerctl admin-set-password`. Unlocking Admin Mode lights the speaker LED **steady magenta/purple** and gates SSH toggle, PIN changes, Factory Reset, and high-priority playback override. |
 | **SSH Access (`dropbear :22`)** | Enabled on initial boot if `/system/chrome/rw/ssh/dropbear_ed25519_host_key` exists and `ssh_disabled` is absent; key-only (`-s -g`) | Toggled at runtime via Admin Mode (`speakerctl admin-ssh`, Android app, or HA `SSH access` switch). |
-| **Setup Wi-Fi AP (`Lithe-Setup-XXXX`)** | WPA2-PSK **24-hex-char random key** (generated per unit if missing — **no universal hardcoded passphrase**) | If Wi-Fi STA (`wlan0`) fails to join, `network-manager.sh` brings up `p2p0` at `192.168.43.1/24` broadcasting `Lithe-Setup-<Last4MAC>` using `/system/chrome/rw/setup-wifi.key`. **Back up `setup-wifi.key` when provisioning**, as each unit generates its own random key! |
+| **Setup Wi-Fi AP (`Lithe-Setup-XXXX`)** | Temporary open setup for an unconfigured unit, WPA2 for recovery | The [network manager](build/armv7-runtime/network-manager.sh) uses an open AP only when both `wpa.conf` and `wpa.conf.new` are absent and uptime is under five minutes. On the next watchdog check after expiry, the open AP stops even if a client is connected. Protected recovery uses the per-unit random key in `/system/chrome/rw/setup-wifi.key`. Keep a private copy when provisioning. |
 | **Physical Button & Resets** | Software Reset vs. 10s Factory Reset | Short holds do not wipe config; holding **5–10s** restarts the software stack; **>=10s Factory Reset** (or UI Factory Reset) erases Wi-Fi credentials, pairing tokens (`speakerd-pairing.json`), Admin password (`admin-auth.json`), resets Management PIN back to **`12345678`**, and enters `Lithe-Setup-XXXX`. |
 | **Google Cast** | **Disabled / Unsupported** | Do not enable `cast_available` — vendor Cast binaries do not operate in this open runtime. |
 
